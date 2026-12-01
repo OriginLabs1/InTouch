@@ -1,0 +1,33 @@
+# Build output
+build/
+*/build/
+.gradle/
+.kotlin/
+local.properties
+
+# Signing material never enters the repository
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+release-key.local.properties
+credentials*.txt
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local scratch
+site/preview/
+site/.wrangler/
+site/downloads/*.apk
+dist/
+node_modules/
+*.log

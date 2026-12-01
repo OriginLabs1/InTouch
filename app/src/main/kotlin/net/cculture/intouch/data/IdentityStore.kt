@@ -1,0 +1,45 @@
+package net.cculture.intouch.data
+
+import android.content.Context
+import net.cculture.intouch.core.Crypto
+import net.cculture.intouch.core.Identity
+
+class IdentityStore(context: Context, private val vault: Vault) {
+    private val prefs = context.getSharedPreferences("intouch.identity", Context.MODE_PRIVATE)
+
+    fun load(): Identity? = runCatching {
+        val sealedPrivate = prefs.getString(KEY_PRIVATE, null) ?: return null
+        val sealedPublic = prefs.getString(KEY_PUBLIC, null) ?: return null
+        val sealedName = prefs.getString(KEY_NAME, null) ?: return null
+        Identity.restore(
+            privateBytes = Crypto.unb64(vault.open(sealedPrivate)),
+            publicBytes = Crypto.unb64(vault.open(sealedPublic)),
+            name = vault.open(sealedName),
+        )
+    }.getOrNull()
+
+    fun save(identity: Identity) {
+        prefs.edit()
+            .putString(KEY_PRIVATE, vault.seal(Crypto.b64(identity.keyPair.private.encoded)))
+            .putString(KEY_PUBLIC, vault.seal(Crypto.b64(identity.publicBytes)))
+            .putString(KEY_NAME, vault.seal(identity.name))
+            .apply()
+    }
+
+    fun updateName(identity: Identity, name: String): Identity {
+        val updated = identity.withName(name)
+        save(updated)
+        return updated
+    }
+
+    fun clear() {
+        prefs.edit().clear().apply()
+        vault.deleteKey()
+    }
+
+    private companion object {
+        const val KEY_PRIVATE = "private"
+        const val KEY_PUBLIC = "public"
+        const val KEY_NAME = "name"
+    }
+}

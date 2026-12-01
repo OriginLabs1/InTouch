@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InTouch — a private line between two phones</title>
+<meta name="description" content="InTouch is a native Android messenger that sends messages directly between two phones. No account, no server, no relay, no analytics. Download the signed APK.">
+<meta name="theme-color" content="#121014">
+<link rel="canonical" href="https://intouch.cculture.net/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="InTouch — a private line between two phones">
+<meta property="og:description" content="Direct, end-to-end encrypted messages between two Android phones. No account. No server. No relay.">
+<meta property="og:url" content="https://intouch.cculture.net/">
+<meta property="og:image" content="https://intouch.cculture.net/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/favicon.svg">
+<link rel="stylesheet" href="/styles.css?v=0.1.0b">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="InTouch home">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M9 16h14" stroke="#e3a75b" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="8" cy="16" r="3.1" fill="#e3a75b"/>
+        <circle cx="24" cy="16" r="3.1" fill="#e3a75b"/>
+        <path d="M12 10c2.6-3 5.4-3 8 0M12 22c2.6 3 5.4 3 8 0" stroke="#8fbfb0" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+      </svg>
+      InTouch
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#how">How it works</a>
+      <a href="#security">Security</a>
+      <a href="#download">Download</a>
+      <a href="/docs.html">Docs</a>
+      <a href="https://github.com/OriginLabs1/InTouch">Source</a>
+    </nav>
+    <a class="header-cta" href="#download">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
+      Get the APK
+    </a>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">InTouch v0.1.0 · native Android</p>
+        <h1>A private line<br>between <em>two phones.</em></h1>
+        <p class="lead">
+          Messages travel straight from one Android device to another. <strong>No account.
+          No server. No relay.</strong> If the other phone isn’t reachable, your message waits
+          on yours — it doesn’t wait on someone else’s computer.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#download">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
+            Download the APK
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/OriginLabs1/InTouch">Read the source</a>
+        </div>
+        <p class="meta">
+          <span>Android 8.0+</span>
+          <span>7 MB</span>
+          <span>AGPL-3.0</span>
+          <span>Signed release</span>
+        </p>
+      </div>
+
+      <aside class="qr-card" aria-label="QR code for the APK download">
+        <img src="/assets/download-qr.png" width="480" height="480" alt="QR code linking to the InTouch APK download">
+        <p><strong>Point your camera here</strong> to download InTouch on an Android phone.</p>
+        <span class="qr-url">intouch.cculture.net/downloads/InTouch-0.1.0.apk</span>
+      </aside>
+    </div>
+  </section>
+
+  <div class="band" aria-label="What InTouch does not have">
+    <div class="wrap">
+      <div class="item"><span class="no">0</span><span class="label">accounts</span></div>
+      <div class="item"><span class="no">0</span><span class="label">servers</span></div>
+      <div class="item"><span class="no">0</span><span class="label">relays</span></div>
+      <div class="item"><span class="no">0</span><span class="label">analytics</span></div>
+      <div class="item"><span class="no">1</span><span class="label">direct connection</span></div>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">How it works</p>
+        <h2>Two phones, one socket.</h2>
+        <p>InTouch has no infrastructure to run. Pairing is a code. Delivery is a direct TCP
+          connection. That is the entire design, and it is deliberately boring.</p>
+      </div>
+
+      <div class="steps">
+        <article class="step">
+          <h3>Open your code</h3>
+          <p>InTouch shows a QR code with your public key and your device’s address on the local network.</p>
+        </article>
+        <article class="step">
+          <h3>They scan it</h3>
+          <p>The scan pins your key to your name. No directory, no phone number, no lookup server.</p>
+        </article>
+        <article class="step">
+          <h3>A key exchange runs</h3>
+          <p>Both sides sign the handshake with their identity keys and derive fresh session keys.</p>
+        </article>
+        <article class="step">
+          <h3>Messages go direct</h3>
+          <p>Each message is sealed with AES-256-GCM and sent over the open socket. If it’s gone, it waits locally.</p>
+        </article>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 900 220" role="img" aria-label="Diagram: two phones connected directly by an encrypted line">
+          <defs>
+            <linearGradient id="link" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#e3a75b" stop-opacity="0.25"/>
+              <stop offset="0.5" stop-color="#e3a75b"/>
+              <stop offset="1" stop-color="#e3a75b" stop-opacity="0.25"/>
+            </linearGradient>
+          </defs>
+          <g fill="none" stroke="#4a4252" stroke-width="2" stroke-linecap="round">
+            <rect x="70" y="46" width="118" height="150" rx="18"/>
+            <rect x="712" y="46" width="118" height="150" rx="18"/>
+            <path d="M104 66h50"/>
+            <path d="M746 66h50"/>
+          </g>
+          <path d="M188 118 C 330 88, 570 88, 712 118" fill="none" stroke="url(#link)" stroke-width="2.5" stroke-dasharray="7 7"/>
+          <rect x="352" y="88" width="196" height="62" rx="14" fill="#18151b" stroke="#2b2730"/>
+          <text x="450" y="112" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#8fbfb0" letter-spacing="1.5">ECDH · AES-256-GCM</text>
+          <text x="450" y="132" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#8b8377">direct TCP · no relay</text>
+          <circle cx="129" cy="170" r="16" fill="#3a2c1b"/>
+          <text x="129" y="175" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#e3a75b">A</text>
+          <circle cx="771" cy="170" r="16" fill="#2c3b37"/>
+          <text x="771" y="175" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#8fbfb0">B</text>
+          <text x="129" y="216" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#8b8377">your phone</text>
+          <text x="771" y="216" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#8b8377">their phone</text>
+        </svg>
+        <figcaption>Wi-Fi LAN, a hotspot, or any address both phones can reach. Nothing in between.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="security" class="tight">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Security</p>
+        <h2>Boring primitives, assembled carefully.</h2>
+        <p>InTouch doesn’t invent cryptography. It composes the platform’s JCA implementations of
+          standard algorithms, and documents exactly what it does — including the limits.</p>
+      </div>
+
+      <div class="split">
+        <div class="panel">
+          <h3>What protects a message</h3>
+          <p>Every session, both phones:</p>
+          <ul class="spec">
+            <li><span class="k">Key exchange</span><span class="v">P-256 ECDH, ephemeral + static, with an ECDSA-signed transcript.</span></li>
+            <li><span class="k">Key derivation</span><span class="v">HKDF-SHA256, one send key and one receive key per session.</span></li>
+            <li><span class="k">Encryption</span><span class="v">AES-256-GCM per message, with the session and message id as associated data.</span></li>
+            <li><span class="k">Identity</span><span class="v">P-256 ECDSA. The public key is the identity; the fingerprint is a SHA-256.</span></li>
+            <li><span class="k">Verification</span><span class="v">A QR scan pins the key, and a 12-group safety number can be compared in person.</span></li>
+            <li><span class="k">At rest</span><span class="v">AES-256-GCM with a non-exportable Android Keystore key for names and message text.</span></li>
+          </ul>
+        </div>
+
+        <div class="panel note">
+          <h3>What v0.1 is not</h3>
+          <p>Saying this plainly is part of the design.</p>
+          <ul class="spec">
+            <li><span class="k">Not audited</span><span class="v">No independent review yet. Treat it as alpha software.</span></li>
+            <li><span class="k">No ratchet</span><span class="v">Forward secrecy per session, but no Double Ratchet, MLS or post-compromise recovery.</span></li>
+            <li><span class="k">No background</span><span class="v">Both people need the app open. There is no push service, by choice.</span></li>
+            <li><span class="k">No metadata armour</span><span class="v">Someone on your network can see that two devices talk, and how much.</span></li>
+            <li><span class="k">One device</span><span class="v">No sync, no backup, no recovery. Lose the phone, lose the identity.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Download</p>
+        <h2>v0.1.0, signed and checksummed.</h2>
+        <p>Direct APK, no store, no account. Verify the file before you install it — that is what
+          the hash is for.</p>
+      </div>
+
+      <div class="download-card">
+        <div class="download-inner">
+          <div class="download-main">
+            <h3>InTouch 0.1.0</h3>
+            <p style="color:var(--muted);margin:0;font-size:.92rem">
+              Universal APK · Android 8.0 (API 26) and newer · 7 MB · released 01 December 2026
+            </p>
+            <div class="file-row">
+              <code class="file">SHA-256 46ad5ec8c14e4bfd3fb39912c0931146d98953bf734e225aa100c75f5b0f1196</code>
+              <button class="copy" type="button" data-copy="46ad5ec8c14e4bfd3fb39912c0931146d98953bf734e225aa100c75f5b0f1196">Copy</button>
+            </div>
+            <div class="actions" style="margin-bottom:0">
+              <a class="btn btn-primary" href="/downloads/InTouch-0.1.0.apk" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
+                Download APK
+              </a>
+              <a class="btn btn-ghost" href="https://github.com/OriginLabs1/InTouch/releases/tag/v0.1.0">GitHub release</a>
+            </div>
+            <p style="color:var(--muted-2);font-size:.78rem;margin:16px 0 0">
+              Signing certificate SHA-256: <span style="font-family:var(--mono);word-break:break-all">8C:29:73:B5:D0:A0:C5:10:E1:1B:18:4A:3F:5C:0A:38:FB:79:7D:65:D0:09:04:FE:3B:4A:F9:06:B5:42:5A:0F</span>
+            </p>
+          </div>
+
+          <div class="download-side">
+            <h3 style="font-size:1.05rem;margin-bottom:14px">Installing without a store</h3>
+            <ol class="install">
+              <li><strong>Download the APK</strong> on the Android phone.</li>
+              <li>When prompted, allow your browser to <strong>install unknown apps</strong>. Android will warn you once; that is the trade for not using a store.</li>
+              <li>Open the file and <strong>install InTouch</strong>.</li>
+              <li>Optional: verify the SHA-256 first with any checksum app, or with <code>sha256sum</code> on a computer.</li>
+              <li>Updates install over the top and keep your identity — as long as the signing key stays the same.</li>
+            </ol>
+            <p style="color:var(--muted-2);font-size:.78rem;margin:18px 0 0">
+              Works with Obtainium: add <code>https://github.com/OriginLabs1/InTouch</code> and it will
+              track GitHub releases directly.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tight">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Read before you trust</p>
+        <h2>The documentation is part of the product.</h2>
+      </div>
+      <div class="cards">
+        <a class="card" href="/docs.html#how">
+          <h3>How it works</h3>
+          <p>The handshake, the framing, the outbox and why there is no server.</p>
+          <span class="arrow">Read →</span>
+        </a>
+        <a class="card" href="/docs.html#threat">
+          <h3>Threat model</h3>
+          <p>What InTouch defends against, and the attacks it does not pretend to stop.</p>
+          <span class="arrow">Read →</span>
+        </a>
+        <a class="card" href="/docs.html#privacy">
+          <h3>Privacy, plainly</h3>
+          <p>What is stored on the device, what leaves it, and what the website collects.</p>
+          <span class="arrow">Read →</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/" style="margin-bottom:14px">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M9 16h14" stroke="#e3a75b" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="8" cy="16" r="3.1" fill="#e3a75b"/>
+            <circle cx="24" cy="16" r="3.1" fill="#e3a75b"/>
+          </svg>
+          InTouch
+        </a>
+        <p class="footer-note">
+          <strong>Developed by Sir Collins Tech-Agency and released by OriginLabs.</strong><br>
+          A small, direct messenger for Android. No accounts, no servers, no relay — by design,
+          not as a setting.
+        </p>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="#download">Download v0.1.0</a>
+        <a href="/docs.html">Documentation</a>
+        <a href="https://github.com/OriginLabs1/InTouch">Source code</a>
+        <a href="https://github.com/OriginLabs1/InTouch/releases">All releases</a>
+        <a href="https://github.com/OriginLabs1/InTouch/issues">Report a problem</a>
+      </nav>
+    </div>
+    <div class="license">
+      <span>AGPL-3.0</span>
+      <span>© 2026 OriginLabs</span>
+      <span>Built for direct connections</span>
+      <span>intouch.cculture.net</span>
+    </div>
+  </div>
+</footer>
+
+<script src="/app.js?v=0.1.0b" defer></script>
+</body>
+</html>

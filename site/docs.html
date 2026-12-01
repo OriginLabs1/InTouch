@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation — InTouch</title>
+<meta name="description" content="How InTouch works, its protocol, threat model, privacy notes and build instructions.">
+<meta name="theme-color" content="#121014">
+<link rel="canonical" href="https://intouch.cculture.net/docs.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css?v=0.1.0b">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="InTouch home">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M9 16h14" stroke="#e3a75b" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="8" cy="16" r="3.1" fill="#e3a75b"/>
+        <circle cx="24" cy="16" r="3.1" fill="#e3a75b"/>
+        <path d="M12 10c2.6-3 5.4-3 8 0M12 22c2.6 3 5.4 3 8 0" stroke="#8fbfb0" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+      </svg>
+      InTouch
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/#how">How it works</a>
+      <a href="/#security">Security</a>
+      <a href="/#download">Download</a>
+      <a href="/docs.html">Docs</a>
+      <a href="https://github.com/OriginLabs1/InTouch">Source</a>
+    </nav>
+    <a class="header-cta" href="/#download">Get the APK</a>
+  </div>
+</header>
+
+<main id="main">
+  <div class="doc-hero">
+    <div class="wrap">
+      <p class="eyebrow">Documentation · v0.1.0</p>
+      <h1>Everything the app does, written down.</h1>
+      <p class="lead" style="max-width:40rem">
+        InTouch is small enough to describe completely. This page is the description: the protocol,
+        the threat model, the privacy boundary, and how to build and verify the APK yourself.
+      </p>
+    </div>
+  </div>
+
+  <div class="wrap doc-layout">
+    <nav class="toc" aria-label="On this page">
+      <h2>Contents</h2>
+      <a href="#how">How it works</a>
+      <a href="#protocol">Protocol v1</a>
+      <a href="#threat">Threat model</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#build">Build &amp; verify</a>
+      <a href="#faq">Questions</a>
+    </nav>
+
+    <article class="doc">
+
+      <section id="how">
+        <h2>How it works</h2>
+        <p>InTouch is one Android app with no companion service. It has three jobs: hold an identity,
+          open a direct connection, and move sealed messages across it.</p>
+
+        <h3>1. Identity</h3>
+        <p>The first time you open InTouch it generates a P-256 key pair on the device. The public key
+          <em>is</em> your identity. Its SHA-256 fingerprint becomes your handle and your safety-number
+          material. The private key is sealed with a non-exportable Android Keystore key and never
+          leaves the phone through any code path in the app.</p>
+
+        <h3>2. Pairing</h3>
+        <p>“My code” shows a QR containing your public key, your display name and the address the app
+          is listening on. Scanning it is an out-of-band check: the key you receive came from the person
+          in front of you, not from a directory. If a camera isn’t practical, you can type
+          <code>address:port</code> instead and compare the safety number afterwards.</p>
+
+        <h3>3. Discovery, optionally</h3>
+        <p>On a shared Wi-Fi network InTouch advertises a DNS-SD service (<code>_intouch._tcp</code>) and
+          lists other InTouch devices it can see. Discovery is a convenience only. It never decides
+          who to trust: the handshake and the pinned key do that. Networks that block multicast simply
+          fall back to codes and addresses.</p>
+
+        <h3>4. Direct connection</h3>
+        <p>One phone opens a TCP socket to the other’s listening port. There is no fallback path, no
+          relay, no store-and-forward server. The socket is the product. Messages are sealed before
+          they reach it and opened only by the peer.</p>
+
+        <h3>5. Waiting, not forwarding</h3>
+        <p>If the peer is not reachable, an outgoing message is stored in the local database with the
+          state <em>waiting</em>. When a direct session opens, the outbox flushes in order. Once the peer
+          acknowledges a message, its state becomes <em>delivered</em>. Nothing is duplicated and nothing
+          is held by a third party.</p>
+
+        <div class="callout">
+          <p><strong>Foreground only.</strong> v0.1 stops listening when the app goes to the background.
+          Both people need the app open to exchange messages. A background service is deliberately not
+          part of this release; when it arrives it will still have no server behind it.</p>
+        </div>
+      </section>
+
+      <section id="protocol">
+        <h2>Protocol v1</h2>
+        <p>The protocol is documented so that it can be attacked, reviewed and replaced. It is an alpha
+          construction, not a standard, and it has not been through independent review.</p>
+
+        <h3>Transport and framing</h3>
+        <p>TCP, one connection per session, initiated by one side. Every frame is a 4-byte big-endian
+          length (including the type byte), a 1-byte type, and a payload. Frames are capped at 1 MiB.</p>
+
+        <table class="table">
+          <thead><tr><th>Type</th><th>Name</th><th>Payload</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>HELLO</td><td>JSON: version, id, name, identity key, ephemeral key, nonce, signature</td></tr>
+            <tr><td>2</td><td>AUTH</td><td>JSON: ECDSA signature over the two-hello transcript</td></tr>
+            <tr><td>3</td><td>MESSAGE</td><td>Message id (32 bytes ASCII) · nonce (12 bytes) · AES-GCM ciphertext</td></tr>
+            <tr><td>4</td><td>ACK</td><td>Message id of a delivered message</td></tr>
+            <tr><td>5 / 6</td><td>PING / PONG</td><td>Empty; keeps the session observable</td></tr>
+            <tr><td>7</td><td>BYE</td><td>Empty; closes politely</td></tr>
+            <tr><td>8</td><td>TYPING</td><td>Reserved in v1</td></tr>
+          </tbody>
+        </table>
+
+        <h3>Key exchange</h3>
+        <ol>
+          <li>Both sides generate a fresh P-256 ephemeral key pair and a 32-byte random nonce.</li>
+          <li>The initiator sends a HELLO signed with its identity key over a length-prefixed
+            encoding of domain, id, name, identity key, ephemeral key and nonce.</li>
+          <li>The responder replies with its own signed HELLO, then an AUTH signature over both hellos.</li>
+          <li>The initiator verifies and sends its own AUTH over the same transcript.</li>
+          <li>Both compute <code>ECDH(ephemeral, ephemeralPeer)</code> and
+            <code>ECDH(identity, identityPeer)</code>, concatenate them, and run HKDF-SHA256 with a
+            transcript-derived salt to produce 64 bytes: one send key and one receive key, assigned in
+            opposite order on each side.</li>
+        </ol>
+        <p>The identity handle is checked against the public key, so a HELLO cannot claim someone
+          else’s handle. If you paired with a known key, the session is refused unless the key matches
+          exactly. A different key means a different person, and the app says so.</p>
+
+        <h3>Message envelope</h3>
+        <p>Each message is JSON (id, timestamp, text) sealed with AES-256-GCM under the sender’s key.
+          The associated data is a length-prefixed encoding of the domain, the session id and the
+          message id. The id and nonce travel in the clear as part of the frame, which binds them to the
+          ciphertext; changing either breaks authentication. The receiving database ignores repeated
+          ids, so a replayed frame is acknowledged and dropped rather than shown twice.</p>
+        <p>Limits are deliberately small: 32 KiB of text per message, messages at most 1 MiB framed, a
+          90-second read timeout with a 20-second heartbeat, and a 15-second handshake timeout.</p>
+
+        <div class="callout">
+          <p><strong>What is missing.</strong> No Double Ratchet, no per-message forward secrecy beyond the
+          session, no sealed sender, no group key agreement, no multi-device. The session keys die with
+          the socket; a stolen device with the identity key can impersonate you to a new peer.</p>
+        </div>
+      </section>
+
+      <section id="threat">
+        <h2>Threat model</h2>
+        <p>InTouch is built for two people who can see each other, or who already trust a channel they
+          used to exchange a code. That is the honest centre of the design.</p>
+
+        <h3>It protects against</h3>
+        <ul>
+          <li><strong>Passive network observers</strong> on the same Wi-Fi or hotspot: message text and
+            names are encrypted, and the session keys are not derivable from traffic.</li>
+          <li><strong>An active attacker who does not control the network path at pairing time</strong>:
+            the key is pinned by the QR scan, and a substituted key is rejected.</li>
+          <li><strong>Server-side data requests</strong>: there is no server, no account and no backup to
+            request, so there is nothing to hand over.</li>
+          <li><strong>Casual device inspection</strong>: message text and names are encrypted at rest with
+            a Keystore key. A copied database file is not readable on another device.</li>
+          <li><strong>Replay and tampering on the wire</strong>: every frame is authenticated, and repeated
+            message ids are dropped.</li>
+        </ul>
+
+        <h3>It does not protect against</h3>
+        <ul>
+          <li><strong>A compromised phone.</strong> Malware with your unlocked app’s privileges can read
+            messages as they are displayed. Keystore protects files at rest, not a live screen.</li>
+          <li><strong>A person who substitutes a code before you scan it.</strong> Compare the safety number
+            in person, or scan from their screen, not from a screenshot sent to you.</li>
+          <li><strong>Metadata.</strong> An observer on the network sees two addresses talking, when, and
+            roughly how much. InTouch does not pad traffic or hide connection timing.</li>
+          <li><strong>Denial of service.</strong> Anyone who can reach the port can open a socket and waste
+            a handshake. There is no rate limiting beyond timeouts in v0.1.</li>
+          <li><strong>Legal coercion of the person.</strong> No protocol fixes that.</li>
+          <li><strong>Future compromise of long-term keys.</strong> Session keys are fresh, but there is no
+            ratchet, so a stolen identity key lets someone impersonate you to peers who have not pinned
+            a newer key.</li>
+        </ul>
+
+        <h3>Trust boundaries</h3>
+        <table class="table">
+          <thead><tr><th>Boundary</th><th>What crosses it</th></tr></thead>
+          <tbody>
+            <tr><td>UI ↔ controller</td><td>Plain text in memory while a screen is open.</td></tr>
+            <tr><td>Controller ↔ disk</td><td>Names and message text sealed with a Keystore key; keys and metadata in app-private storage.</td></tr>
+            <tr><td>Phone ↔ phone</td><td>Framed, encrypted messages and handshake material. Nothing else.</td></tr>
+            <tr><td>App ↔ internet</td><td>Nothing. No update check, no telemetry, no DNS except the direct peer address you use.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="privacy">
+        <h2>Privacy, plainly</h2>
+        <h3>On your phone</h3>
+        <p>InTouch stores: your display name and key pair; contacts you have paired with (name, public
+          key, fingerprint, last address); and your messages. Names, message text and your sealed private
+          key live in app-private storage, encrypted with AES-256-GCM under a key held by the Android
+          Keystore. Public keys and timestamps are stored as-is; they are not secret, but they are also
+          not shared with anyone.</p>
+        <p>There is no backup. Android’s backup and device-transfer rules are explicitly disabled for
+          this app, so the database does not leave the device through Google’s services. Uninstalling the
+          app deletes the Keystore key and therefore the readable data with it.</p>
+
+        <h3>Permissions</h3>
+        <ul>
+          <li><strong>Internet</strong> — raw TCP sockets to a peer you chose. Not used for anything else.</li>
+          <li><strong>Wi-Fi / network state</strong> — to read your local address and to receive multicast
+            for optional nearby discovery.</li>
+          <li><strong>Camera</strong> — only while the QR scanner is open.</li>
+        </ul>
+        <p>There is no location permission, no contacts permission, no storage permission, no
+          notification permission, and no advertising identifier use.</p>
+
+        <h3>On this website</h3>
+        <p>This is a static site hosted on Cloudflare Pages. There are no cookies, no analytics, no
+          fonts loaded from third parties, no tracking pixels and no scripts other than a small local
+          file that powers the copy buttons. Cloudflare processes standard request logs as any host
+          does; that is a hosting fact, not something InTouch adds. The APK is served from this domain
+          and mirrored on GitHub Releases.</p>
+
+        <h3>What we never ask for</h3>
+        <p>No email, phone number, name registration, birth date or payment. There is no account to
+          create, and no way for the project to identify you from app usage.</p>
+      </section>
+
+      <section id="build">
+        <h2>Build &amp; verify</h2>
+        <p>The app is an ordinary Gradle project: a pure-Kotlin <code>core</code> module for protocol and
+          crypto, and an Android <code>app</code> module using Jetpack Compose.</p>
+        <pre><code>git clone https://github.com/OriginLabs1/InTouch.git
+cd InTouch
+
+# protocol and crypto tests, no Android SDK needed for this module
+./gradlew :core:test
+
+# debug build
+./gradlew :app:assembleDebug
+
+# release build (expects signing variables, see below)
+INTOUCH_KEYSTORE_PATH=… INTOUCH_KEYSTORE_PASSWORD=… \
+INTOUCH_KEY_ALIAS=…    INTOUCH_KEY_PASSWORD=… \
+./gradlew :app:assembleRelease</code></pre>
+
+        <h3>Requirements</h3>
+        <p>JDK 17 or newer, Android SDK 36, and Gradle via the included wrapper. There is no backend to
+          install, no database to provision and no API key to obtain — the entire product is the app.</p>
+
+        <h3>Checking a download</h3>
+        <pre><code>sha256sum InTouch-0.1.0.apk
+# compare with the value published on the download page and in SHA256SUMS
+
+# inspect the signing certificate
+keytool -printcert -jarfile InTouch-0.1.0.apk</code></pre>
+        <p>The signing certificate fingerprint is published on the download page. Updates must be signed
+          with the same key; if it ever changes, treat that as a new app and verify the code before
+          installing.</p>
+
+        <h3>No hidden network dependency</h3>
+        <p>The repository includes <code>scripts/check-no-relay.sh</code>, run in CI, which fails the build
+          if an HTTP client, push service, analytics SDK or relay-shaped dependency is introduced. The
+          only socket code in the app is the direct peer connection.</p>
+      </section>
+
+      <section id="faq">
+        <h2>Questions</h2>
+
+        <h3>Does it need the internet?</h3>
+        <p>No. It needs a network path between two phones: the same Wi-Fi, a hotspot, or any address that
+          routes. It works on a LAN with no internet connection at all.</p>
+
+        <h3>Why must both apps be open?</h3>
+        <p>Because there is no server holding messages and no push notification service waking the app.
+          v0.1 chooses that limit over adding infrastructure. A future background service would still
+          connect peer-to-peer.</p>
+
+        <h3>Why not the Play Store?</h3>
+        <p>Direct distribution keeps the signing key and the release process in the project’s hands, and
+          avoids a store account that can be removed. The APK is published on GitHub Releases and on this
+          site, with checksums.</p>
+
+        <h3>Why Android only?</h3>
+        <p>v0.1 is a native Android app. There is no PWA and no web build, by design — a browser tab is
+          not the same trust boundary as an installed app, and “installable website” was explicitly not
+          the goal. An iOS client would need its own local-network transport; it is not in this release.</p>
+
+        <h3>Can I use mobile data?</h3>
+        <p>Only if the other phone is directly reachable at an address you can type in. Most mobile
+          networks place devices behind carrier NAT, and InTouch does not include NAT traversal or a
+          relay to work around it. Wi-Fi and hotspots are the supported path.</p>
+
+        <h3>Group chats?</h3>
+        <p>No. v0.1 is one-to-one. Group key agreement is a different protocol, and half-building it
+          would be worse than not shipping it.</p>
+
+        <h3>What happens if I lose my phone?</h3>
+        <p>The identity and messages are gone. There is no backup, no recovery phrase and no server copy.
+          Contacts will see a new key from you and should verify it again.</p>
+
+        <h3>Is it audited?</h3>
+        <p>Not yet. The construction uses standard primitives, keeps the code small and documents its
+          limits, but “small and documented” is not the same as “audited”. Treat v0.1 accordingly.</p>
+      </section>
+    </article>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/" style="margin-bottom:14px">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M9 16h14" stroke="#e3a75b" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="8" cy="16" r="3.1" fill="#e3a75b"/>
+            <circle cx="24" cy="16" r="3.1" fill="#e3a75b"/>
+          </svg>
+          InTouch
+        </a>
+        <p class="footer-note">
+          <strong>Developed by Sir Collins Tech-Agency and released by OriginLabs.</strong><br>
+          A small, direct messenger for Android. No accounts, no servers, no relay — by design.
+        </p>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/#download">Download v0.1.0</a>
+        <a href="#how">How it works</a>
+        <a href="#threat">Threat model</a>
+        <a href="https://github.com/OriginLabs1/InTouch">Source code</a>
+      </nav>
+    </div>
+    <div class="license">
+      <span>AGPL-3.0</span>
+      <span>© 2026 OriginLabs</span>
+      <span>Built for direct connections</span>
+      <span>intouch.cculture.net</span>
+    </div>
+  </div>
+</footer>
+
+<script src="/app.js?v=0.1.0b" defer></script>
+</body>
+</html>
