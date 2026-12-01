@@ -14,11 +14,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "site" / "assets"
 W, H = 1200, 630
 
-BG = (18, 16, 20)
-PAPER = (243, 237, 227)
-MUTED = (179, 170, 156)
-FAINT = (139, 131, 119)
-AMBER = (227, 167, 91)
+BG = (247, 241, 230)
+PAPER = (26, 22, 17)
+MUTED = (102, 92, 78)
+FAINT = (116, 106, 91)
+AMBER = (169, 62, 26)
 
 
 def load(font_path: pathlib.Path, size: int) -> ImageFont.FreeTypeFont:
@@ -50,8 +50,8 @@ def main() -> None:
     inter = ASSETS / "fonts" / "inter.woff2"
 
     img = Image.new("RGB", (W, H), BG)
-    radial(img, 1060, -40, 700, 420, (60, 44, 24), 190)
-    radial(img, 40, 690, 520, 320, (28, 46, 42), 130)
+    radial(img, 1060, -40, 700, 420, (244, 221, 207), 175)
+    radial(img, 40, 690, 520, 320, (223, 233, 226), 150)
 
     d = ImageDraw.Draw(img)
     mark = load(fraunces, 38)
@@ -81,7 +81,7 @@ def main() -> None:
     )
     d.text((84, 468), "No account. No server. No relay.", font=body, fill=MUTED)
 
-    d.line([(84, 548), (1116, 548)], fill=(43, 39, 48), width=2)
+    d.line([(84, 548), (1116, 548)], fill=(220, 207, 187), width=2)
     d.text((84, 572), "Developed by Sir Collins Tech-Agency", font=small, fill=FAINT)
     d.text((84 + d.textlength("Developed by Sir Collins Tech-Agency", font=small) + 14, 572),
            "· Released by OriginLabs", font=small, fill=FAINT)

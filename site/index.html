@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>InTouch — a private line between two phones</title>
 <meta name="description" content="InTouch is a native Android messenger that sends messages directly between two phones. No account, no server, no relay, no analytics. Download the signed APK.">
-<meta name="theme-color" content="#121014">
+<meta name="theme-color" content="#f7f1e6">
 <link rel="canonical" href="https://intouch.cculture.net/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="InTouch — a private line between two phones">
@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/favicon.svg">
-<link rel="stylesheet" href="/styles.css?v=0.1.0b">
+<link rel="stylesheet" href="/styles.css?v=0.1.0d">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -24,10 +24,10 @@
   <div class="wrap">
     <a class="brand" href="/" aria-label="InTouch home">
       <svg viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M9 16h14" stroke="#e3a75b" stroke-width="1.4" stroke-linecap="round"/>
-        <circle cx="8" cy="16" r="3.1" fill="#e3a75b"/>
-        <circle cx="24" cy="16" r="3.1" fill="#e3a75b"/>
-        <path d="M12 10c2.6-3 5.4-3 8 0M12 22c2.6 3 5.4 3 8 0" stroke="#8fbfb0" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <path d="M9 16h14" stroke="#a93e1a" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="8" cy="16" r="3.1" fill="#a93e1a"/>
+        <circle cx="24" cy="16" r="3.1" fill="#a93e1a"/>
+        <path d="M12 10c2.6-3 5.4-3 8 0M12 22c2.6 3 5.4 3 8 0" stroke="#2f5d4f" stroke-width="1.3" fill="none" stroke-linecap="round"/>
       </svg>
       InTouch
     </a>
@@ -35,7 +35,7 @@
       <a href="#how">How it works</a>
       <a href="#security">Security</a>
       <a href="#download">Download</a>
-      <a href="/docs.html">Docs</a>
+      <a href="/docs">Docs</a>
       <a href="https://github.com/OriginLabs1/InTouch">Source</a>
     </nav>
     <a class="header-cta" href="#download">
@@ -122,27 +122,27 @@
         <svg viewBox="0 0 900 220" role="img" aria-label="Diagram: two phones connected directly by an encrypted line">
           <defs>
             <linearGradient id="link" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#e3a75b" stop-opacity="0.25"/>
-              <stop offset="0.5" stop-color="#e3a75b"/>
-              <stop offset="1" stop-color="#e3a75b" stop-opacity="0.25"/>
+              <stop offset="0" stop-color="#a93e1a" stop-opacity="0.25"/>
+              <stop offset="0.5" stop-color="#a93e1a"/>
+              <stop offset="1" stop-color="#a93e1a" stop-opacity="0.25"/>
             </linearGradient>
           </defs>
-          <g fill="none" stroke="#4a4252" stroke-width="2" stroke-linecap="round">
+          <g fill="none" stroke="#8a7c69" stroke-width="2" stroke-linecap="round">
             <rect x="70" y="46" width="118" height="150" rx="18"/>
             <rect x="712" y="46" width="118" height="150" rx="18"/>
             <path d="M104 66h50"/>
             <path d="M746 66h50"/>
           </g>
           <path d="M188 118 C 330 88, 570 88, 712 118" fill="none" stroke="url(#link)" stroke-width="2.5" stroke-dasharray="7 7"/>
-          <rect x="352" y="88" width="196" height="62" rx="14" fill="#18151b" stroke="#2b2730"/>
-          <text x="450" y="112" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#8fbfb0" letter-spacing="1.5">ECDH · AES-256-GCM</text>
-          <text x="450" y="132" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#8b8377">direct TCP · no relay</text>
-          <circle cx="129" cy="170" r="16" fill="#3a2c1b"/>
-          <text x="129" y="175" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#e3a75b">A</text>
-          <circle cx="771" cy="170" r="16" fill="#2c3b37"/>
-          <text x="771" y="175" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#8fbfb0">B</text>
-          <text x="129" y="216" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#8b8377">your phone</text>
-          <text x="771" y="216" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#8b8377">their phone</text>
+          <rect x="352" y="88" width="196" height="62" rx="14" fill="#fffaf1" stroke="#dccfbb"/>
+          <text x="450" y="112" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#2f5d4f" letter-spacing="1.5">ECDH · AES-256-GCM</text>
+          <text x="450" y="132" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#746a5b">direct TCP · no relay</text>
+          <circle cx="129" cy="170" r="16" fill="#f4ddcf"/>
+          <text x="129" y="175" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#a93e1a">A</text>
+          <circle cx="771" cy="170" r="16" fill="#dfe9e2"/>
+          <text x="771" y="175" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#2f5d4f">B</text>
+          <text x="129" y="216" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#746a5b">your phone</text>
+          <text x="771" y="216" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#746a5b">their phone</text>
         </svg>
         <figcaption>Wi-Fi LAN, a hotspot, or any address both phones can reach. Nothing in between.</figcaption>
       </figure>
@@ -200,27 +200,27 @@
         <div class="download-inner">
           <div class="download-main">
             <h3>InTouch 0.1.0</h3>
-            <p style="color:var(--muted);margin:0;font-size:.92rem">
+            <p class="download-meta">
               Universal APK · Android 8.0 (API 26) and newer · 7 MB · released 01 December 2026
             </p>
             <div class="file-row">
               <code class="file">SHA-256 46ad5ec8c14e4bfd3fb39912c0931146d98953bf734e225aa100c75f5b0f1196</code>
               <button class="copy" type="button" data-copy="46ad5ec8c14e4bfd3fb39912c0931146d98953bf734e225aa100c75f5b0f1196">Copy</button>
             </div>
-            <div class="actions" style="margin-bottom:0">
+            <div class="actions">
               <a class="btn btn-primary" href="/downloads/InTouch-0.1.0.apk" download>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
                 Download APK
               </a>
               <a class="btn btn-ghost" href="https://github.com/OriginLabs1/InTouch/releases/tag/v0.1.0">GitHub release</a>
             </div>
-            <p style="color:var(--muted-2);font-size:.78rem;margin:16px 0 0">
-              Signing certificate SHA-256: <span style="font-family:var(--mono);word-break:break-all">8C:29:73:B5:D0:A0:C5:10:E1:1B:18:4A:3F:5C:0A:38:FB:79:7D:65:D0:09:04:FE:3B:4A:F9:06:B5:42:5A:0F</span>
+            <p class="fine-print">
+              Signing certificate SHA-256: <span class="mono-break">8C:29:73:B5:D0:A0:C5:10:E1:1B:18:4A:3F:5C:0A:38:FB:79:7D:65:D0:09:04:FE:3B:4A:F9:06:B5:42:5A:0F</span>
             </p>
           </div>
 
           <div class="download-side">
-            <h3 style="font-size:1.05rem;margin-bottom:14px">Installing without a store</h3>
+            <h3>Installing without a store</h3>
             <ol class="install">
               <li><strong>Download the APK</strong> on the Android phone.</li>
               <li>When prompted, allow your browser to <strong>install unknown apps</strong>. Android will warn you once; that is the trade for not using a store.</li>
@@ -228,7 +228,7 @@
               <li>Optional: verify the SHA-256 first with any checksum app, or with <code>sha256sum</code> on a computer.</li>
               <li>Updates install over the top and keep your identity — as long as the signing key stays the same.</li>
             </ol>
-            <p style="color:var(--muted-2);font-size:.78rem;margin:18px 0 0">
+            <p class="fine-print">
               Works with Obtainium: add <code>https://github.com/OriginLabs1/InTouch</code> and it will
               track GitHub releases directly.
             </p>
@@ -245,17 +245,17 @@
         <h2>The documentation is part of the product.</h2>
       </div>
       <div class="cards">
-        <a class="card" href="/docs.html#how">
+        <a class="card" href="/docs#how">
           <h3>How it works</h3>
           <p>The handshake, the framing, the outbox and why there is no server.</p>
           <span class="arrow">Read →</span>
         </a>
-        <a class="card" href="/docs.html#threat">
+        <a class="card" href="/docs#threat">
           <h3>Threat model</h3>
           <p>What InTouch defends against, and the attacks it does not pretend to stop.</p>
           <span class="arrow">Read →</span>
         </a>
-        <a class="card" href="/docs.html#privacy">
+        <a class="card" href="/docs#privacy">
           <h3>Privacy, plainly</h3>
           <p>What is stored on the device, what leaves it, and what the website collects.</p>
           <span class="arrow">Read →</span>
@@ -270,11 +270,11 @@
   <div class="wrap">
     <div class="footer-grid">
       <div>
-        <a class="brand" href="/" style="margin-bottom:14px">
+        <a class="brand" href="/">
           <svg viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M9 16h14" stroke="#e3a75b" stroke-width="1.4" stroke-linecap="round"/>
-            <circle cx="8" cy="16" r="3.1" fill="#e3a75b"/>
-            <circle cx="24" cy="16" r="3.1" fill="#e3a75b"/>
+            <path d="M9 16h14" stroke="#a93e1a" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="8" cy="16" r="3.1" fill="#a93e1a"/>
+            <circle cx="24" cy="16" r="3.1" fill="#a93e1a"/>
           </svg>
           InTouch
         </a>
@@ -286,7 +286,7 @@
       </div>
       <nav class="footer-links" aria-label="Footer">
         <a href="#download">Download v0.1.0</a>
-        <a href="/docs.html">Documentation</a>
+        <a href="/docs">Documentation</a>
         <a href="https://github.com/OriginLabs1/InTouch">Source code</a>
         <a href="https://github.com/OriginLabs1/InTouch/releases">All releases</a>
         <a href="https://github.com/OriginLabs1/InTouch/issues">Report a problem</a>
@@ -301,6 +301,6 @@
   </div>
 </footer>
 
-<script src="/app.js?v=0.1.0b" defer></script>
+<script src="/app.js?v=0.1.0d" defer></script>
 </body>
 </html>
