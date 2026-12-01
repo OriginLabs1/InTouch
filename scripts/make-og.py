@@ -14,11 +14,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "site" / "assets"
 W, H = 1200, 630
 
-BG = (247, 241, 230)
-PAPER = (26, 22, 17)
-MUTED = (102, 92, 78)
-FAINT = (116, 106, 91)
-AMBER = (169, 62, 26)
+BG = (237, 245, 246)
+PAPER = (13, 28, 44)
+MUTED = (72, 96, 116)
+FAINT = (85, 108, 127)
+AZURE = (11, 106, 168)
+VIOLET = (106, 76, 147)
 
 
 def load(font_path: pathlib.Path, size: int) -> ImageFont.FreeTypeFont:
@@ -50,8 +51,9 @@ def main() -> None:
     inter = ASSETS / "fonts" / "inter.woff2"
 
     img = Image.new("RGB", (W, H), BG)
-    radial(img, 1060, -40, 700, 420, (244, 221, 207), 175)
-    radial(img, 40, 690, 520, 320, (223, 233, 226), 150)
+    radial(img, 1060, -40, 700, 420, (207, 232, 247), 175)
+    radial(img, 40, 690, 520, 320, (202, 236, 229), 150)
+    radial(img, 1150, 640, 460, 300, (230, 220, 242), 110)
 
     d = ImageDraw.Draw(img)
     mark = load(fraunces, 38)
@@ -62,16 +64,16 @@ def main() -> None:
     mono = load(inter, 18)
 
     # Brand mark
-    d.line([(84, 96), (120, 96)], fill=AMBER, width=3)
-    d.ellipse([84 - 7, 96 - 7, 84 + 7, 96 + 7], fill=AMBER)
-    d.ellipse([120 - 7, 96 - 7, 120 + 7, 96 + 7], fill=AMBER)
+    d.line([(84, 96), (120, 96)], fill=AZURE, width=3)
+    d.ellipse([84 - 7, 96 - 7, 84 + 7, 96 + 7], fill=AZURE)
+    d.ellipse([120 - 7, 96 - 7, 120 + 7, 96 + 7], fill=AZURE)
     d.text((144, 74), "InTouch", font=mark, fill=PAPER)
 
     # Headline
     d.text((84, 214), "A private line", font=title, fill=PAPER)
     d.text((84, 306), "between ", font=title, fill=PAPER)
     w = d.textlength("between ", font=title)
-    d.text((84 + w, 306), "two phones.", font=title_it, fill=AMBER)
+    d.text((84 + w, 306), "two phones.", font=title_it, fill=VIOLET)
 
     d.text(
         (84, 430),
@@ -81,12 +83,12 @@ def main() -> None:
     )
     d.text((84, 468), "No account. No server. No relay.", font=body, fill=MUTED)
 
-    d.line([(84, 548), (1116, 548)], fill=(220, 207, 187), width=2)
+    d.line([(84, 548), (1116, 548)], fill=(200, 218, 223), width=2)
     d.text((84, 572), "Developed by Sir Collins Tech-Agency", font=small, fill=FAINT)
     d.text((84 + d.textlength("Developed by Sir Collins Tech-Agency", font=small) + 14, 572),
            "· Released by OriginLabs", font=small, fill=FAINT)
     d.text((1116 - d.textlength("INTOUCH.CCULTURE.NET", font=mono), 572),
-           "INTOUCH.CCULTURE.NET", font=mono, fill=AMBER)
+           "INTOUCH.CCULTURE.NET", font=mono, fill=AZURE)
 
     out = ASSETS / "og.png"
     img.save(out, optimize=True)
