@@ -13,6 +13,8 @@ data class PeerRecord(
     val lastSeen: Long,
     val lastHost: String?,
     val lastPort: Int?,
+    /** iroh ticket for worldwide dialling; independent of the LAN address. */
+    val lastTicket: String? = null,
 )
 
 data class MessageRecord(

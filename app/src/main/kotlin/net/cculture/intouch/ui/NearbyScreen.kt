@@ -43,20 +43,23 @@ fun NearbyScreen(controller: InTouchController) {
     ) {
         PageHeading(
             "Two ways in.",
-            "Both do the same thing: they pin the other person's public key to their name, then open a direct socket.",
+            "Both pin the other person's public key to their name. A code adds a worldwide route; " +
+                "discovery and a typed address are for the same Wi-Fi.",
         )
 
         Card {
             Text("Scan their code", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "The camera reads a code that contains their public key and current address. " +
-                    "No account, no lookup, nothing leaves the two phones.",
+                "The camera reads a code that contains their public key and a route to their " +
+                    "device. It works in person or from another screen; when in doubt, compare " +
+                    "the safety number afterwards.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-            Button(
+            GradientButton(
+                text = "Open the scanner",
                 onClick = {
                     scanner.launch(
                         ScanOptions().apply {
@@ -68,15 +71,14 @@ fun NearbyScreen(controller: InTouchController) {
                         },
                     )
                 },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-            ) { Text("Open the scanner") }
+                height = 50.dp,
+            )
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
+            OutlinePill(
+                text = "Show my code instead",
+                height = 48.dp,
                 onClick = { controller.go(Route.MyCode) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-            ) { Text("Show my code instead") }
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -145,20 +147,22 @@ fun NearbyScreen(controller: InTouchController) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(
+            GradientButton(
+                text = "Connect directly",
                 onClick = { controller.connectManual() },
                 enabled = controller.manualAddress.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(14.dp),
-            ) { Text("Connect directly") }
+                height = 46.dp,
+            )
         }
 
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Text(
-                "There is no fallback to a server. If a direct route fails, it fails.",
+                "A code may also work over the encrypted relay fallback. The relay forwards " +
+                    "ciphertext and cannot read it.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
         Spacer(Modifier.height(20.dp))

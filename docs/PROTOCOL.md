@@ -7,18 +7,35 @@ the code is wrong and this file should be fixed with it.
 ## 1. Roles and transport
 
 Two parties, exactly one connection. The side that dials is the **initiator**; the side that
-accepts is the **responder**. Transport is TCP, no TLS, no HTTP, no WebSocket. The session
-carries framed binary messages in both directions.
+accepts is the **responder**. The in-band protocol below is transport-agnostic: the same frames
+and handshake run over a direct TCP socket on a LAN or over an iroh QUIC stream.
 
 Timeouts:
 
 | Constant | Value |
 | --- | --- |
-| connect | 10 s |
+| connect | 10 s TCP; 30 s iroh dial |
 | handshake | 15 s |
 | read / heartbeat | 90 s read, PING every 20 s |
 | max frame | 1 MiB |
 | max message text | 32 KiB UTF-8 |
+
+### 1.1 Transports in v0.2
+
+| Path | Framing carrier | Notes |
+| --- | --- | --- |
+| LAN TCP | `java.net.Socket` on port 48211, with DNS-SD discovery | Direct, no infrastructure, kept from v0.1 |
+| iroh QUIC | bidirectional QUIC stream, ALPN `intouch/1` | Global; discovery, hole punching and encrypted relay fallback |
+
+The iroh node has its own Ed25519 transport key and a shareable `EndpointTicket`. The
+`endpoint…` ticket is carried in the pairing code and cached per contact. It is a dialling
+capability, not an identity: the in-band HELLO/AUTH exchange still proves possession of the P-256
+identity that was pinned. A relay forwards ciphertext packets and never sees the in-band keys or
+message plaintext.
+
+`Frames` exposes a suspend `Channel` (`read(size)`, `write(bytes)`) so `PeerSession` does not know
+which carrier it is using. TCP adapters block on `Dispatchers.IO`; the iroh adapter reads and
+writes QUIC streams.
 
 ## 2. Keys and identity
 
@@ -155,15 +172,47 @@ plaintext = JSON {
 
 ## 7. Pairing URI
 
+Version 2 (current):
+
 ```
-intouch://pair?v=1&id=<handle>&name=<urlencoded>&pk=<urlencoded base64>&h=<host>&p=<port>
+intouch://pair?v=2&id=<handle>&name=<urlencoded>&pk=<urlencoded base64>
+              [&h=<host>&p=<port>] [&t=<endpoint ticket>]
 ```
 
 - `id` must match `pk`; `name` must pass the display-name rules; `port` must be 1..65535.
+- `h` and `p` travel together. They are optional in v2.
+- `t` is an iroh `EndpointTicket` (32..512 characters, URL-safe). It is optional, but a code
+  must contain at least one of the LAN route or the ticket route.
+- Version 1 codes (`intouch://pair?v=1&…&h=…&p=…`) are still accepted so an old build can be
+  paired with a new one. They have no `t`.
 - Parsing is untrusted-input safe: it returns `null` on any inconsistency and never throws.
-- The URI contains a public key and a network address. It never contains private material.
+- The URI contains a public key, an optional network address and an optional dialling ticket. It
+  never contains private material.
 - Scanning it is treated as an out-of-band key confirmation, so the peer is pinned as verified.
   Typing an address instead leaves the peer unverified until the safety number is compared.
+
+The ticket is not a secret message key. Anyone who holds it can attempt to dial that node, just
+as anyone on the LAN can attempt the TCP port. It does not let them pass the in-band identity
+check or read any message.
+
+### 7.1 Share link
+
+The same query string is also offered as an ordinary https link:
+
+```
+https://intouch.cculture.net/join#v=2&id=…&name=…&pk=…[&h=…&p=…][&t=…]
+```
+
+- The payload is in the fragment. Browsers do not send the fragment to the server, so the key and
+  ticket never appear in an access log, proxy cache or `Referer` header.
+- The join page is static; it does not upload, store or echo the fragment. It converts the link to
+  `intouch://pair?…` for the app and offers a copy button.
+- `PairingInfo.parse` accepts both forms and applies exactly the same validation. A link for any
+  other host, port or path is rejected, as is one with embedded `user@` credentials.
+- With Android App Links (`autoVerify` plus `/.well-known/assetlinks.json`) the https link can open
+  InTouch directly; otherwise the browser shows the join page, which is the fallback.
+- The link is stable for the life of the identity and ticket. It is not an account, not a one-time
+  token, and it grants no ability to decrypt messages.
 
 ## 8. Safety number
 
@@ -190,11 +239,20 @@ Provided:
 Not provided:
 
 - Per-message ratcheting, post-compromise security, deniability analysis.
-- Metadata protection, traffic padding, or resistance to traffic analysis.
-- Hiding the fact that a device is running InTouch (the mDNS service and TCP port are visible).
+- Metadata protection, traffic padding, or resistance to traffic analysis. A relay or discovery
+  service can observe node ids, timing and packet sizes.
+- Offline delivery. There is no server-side mailbox in v0.2; an undelivered message waits on the
+  sender's device.
+- Hiding the fact that a device is running InTouch (the mDNS service, TCP port and iroh endpoint
+  are visible to the relevant networks).
 - Protection against a compromised endpoint or a malicious peer with the real key.
+
+Relay and discovery infrastructure is treated as untrusted for content: QUIC encrypts the
+transport, and the InTouch envelope is sealed again inside it. The relay can deny service and
+observe metadata, but it cannot read, forge or retain message contents.
 
 ## 10. Versioning
 
-`v` is 1 for this document. A future incompatible change increments it and the verifier
-rejects unknown versions rather than guessing. There is no negotiation in v1.
+The in-band protocol version is 1. A future incompatible change increments it and the verifier
+rejects unknown versions rather than guessing. There is no negotiation in v1. The pairing URI has
+its own version (`v=2`); parsers accept v1 and v2 and reject anything else.

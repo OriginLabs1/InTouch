@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "net.cculture.intouch",
+      "sha256_cert_fingerprints": [
+        "8C:29:73:B5:D0:A0:C5:10:E1:1B:18:4A:3F:5C:0A:38:FB:79:7D:65:D0:09:04:FE:3B:4A:F9:06:B5:42:5A:0F"
+      ]
+    }
+  }
+]

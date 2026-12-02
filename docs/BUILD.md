@@ -4,12 +4,21 @@
 
 - JDK 17 or newer (JDK 21 is used for releases).
 - Android SDK with platform 36 and build-tools 35+.
-- Gradle 8.14.3 via the included wrapper. No other tooling, no backend.
+- Gradle 8.14.3 via the included wrapper. No backend. No Rust/NDK toolchain: the iroh Android
+  bindings are consumed as a prebuilt Maven AAR.
 
 The `core` module is pure Kotlin/JVM and its tests run without an Android SDK:
 
 ```bash
 ./gradlew :core:test
+```
+
+The app also has a host JVM test that runs the real iroh core: two endpoints, a ticket, a QUIC
+connection and an InTouch frame. It needs the desktop JNA jar, which the app declares only for
+tests:
+
+```bash
+./gradlew :app:testDebugUnitTest
 ```
 
 ## Debug build
@@ -22,6 +31,10 @@ export ANDROID_HOME=$HOME/Android/Sdk     # or wherever the SDK lives
 
 The debug variant uses the application id suffix `.debug`, so it can live next to a release
 install without sharing data.
+
+Native code is limited to `arm64-v8a` and `armeabi-v7a`. The iroh AAR ships 16 KB page-size
+aligned `libiroh_ffi.so` and `libjnidispatch.so`; the desktop natives inside the iroh JVM jar are
+excluded from packaging to avoid adding tens of megabytes of dead weight.
 
 ## Release build and signing
 
@@ -54,21 +67,21 @@ export INTOUCH_KEY_ALIAS=intouch-release
 export INTOUCH_KEY_PASSWORD=...
 
 ./scripts/build-release.sh
-# dist/InTouch-0.1.0.apk
+# dist/InTouch-0.2.0.apk
 # dist/SHA256SUMS
 # dist/signature.txt
 ```
 
-The script runs the no-relay check, the core tests, the release assembly, and then verifies the
-APK signature with `apksigner`.
+The script runs the no-relay check, the core tests, the host transport tests, the release
+assembly, and then verifies the APK signature with `apksigner`.
 
 ## Versioning
 
 `version.properties` is the single source of truth:
 
 ```properties
-versionName=0.1.0
-versionCode=1
+versionName=0.2.0
+versionCode=2
 ```
 
 Both the app and the website download link use these values. Bump `versionCode` for every
@@ -100,8 +113,8 @@ CLOUDFLARE_ACCOUNT_ID
 ## Verifying a published APK
 
 ```bash
-sha256sum InTouch-0.1.0.apk        # compare with SHA256SUMS
-keytool -printcert -jarfile InTouch-0.1.0.apk
+sha256sum InTouch-0.2.0.apk        # compare with SHA256SUMS
+keytool -printcert -jarfile InTouch-0.2.0.apk
 ```
 
 The certificate SHA-256 on the download page must match. If an update has a different

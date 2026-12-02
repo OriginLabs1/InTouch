@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -24,32 +23,44 @@ fun AboutScreen(controller: InTouchController) {
         onBack = { controller.back() },
     ) {
         Text(
-            "InTouch is a small, direct messaging app for two people who would rather not go through " +
-                "anyone else's computer.",
+            "InTouch is a small, end-to-end encrypted messenger for two people who would rather not " +
+                "go through anyone else's computer.",
             style = MaterialTheme.typography.headlineSmall,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "It is a native Android application. There is no web version, no account, no push service, " +
-                "no relay and no mailbox. A message leaves one phone over a direct TCP connection and " +
-                "arrives on the other. If that is not possible, it waits on the sending phone.",
+            "It is a native Android application. There is no web version, no account and no push " +
+                "service. Two phones find each other through iroh, a public peer-to-peer transport: " +
+                "they connect directly when the network allows it, and fall back to an encrypted relay " +
+                "when NAT or a firewall says no. Message text is sealed on the device before any of " +
+                "that happens.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(Modifier.height(18.dp))
         Text("The rules it is built on", style = MaterialTheme.typography.titleMedium)
-        FeatureLine("No relay, ever", "There is no server component to run, block or subpoena. The only peers are the two phones.")
+        FeatureLine(
+            "No readable server",
+            "Relays and discovery see node ids, timing and packet sizes. They never see message text, " +
+                "names or keys, which InTouch seals end to end. They are public infrastructure, not " +
+                "project-owned storage.",
+        )
         FeatureLine("No accounts", "Identity is a key pair generated on this device. Uninstalling is the account deletion.")
-        FeatureLine("No telemetry", "The app makes no network request except the direct connection you ask for.")
+        FeatureLine("No telemetry", "No analytics, no crash reporting, no advertising SDK, no update pings.")
         FeatureLine("Verifiable", "Every release is signed and published with checksums. The source is AGPL-3.0.")
 
         Spacer(Modifier.height(18.dp))
-        Text("The honest limits of v0.1", style = MaterialTheme.typography.titleMedium)
-        FeatureLine("Foreground only", "Both apps must be open and on a reachable network. There is no background delivery yet.")
+        Text("The honest limits of v0.2", style = MaterialTheme.typography.titleMedium)
+        FeatureLine(
+            "Listening, not storing",
+            "A foreground service keeps the endpoint open while the app is backgrounded, so messages " +
+                "can arrive with the screen off. If the process is gone, nothing holds your messages: " +
+                "the sender retries later.",
+        )
         FeatureLine("Alpha protocol", "The handshake is a documented, simple ECDH construction — not a Double Ratchet, and not audited.")
+        FeatureLine("Metadata is visible", "A relay can tell that two node ids are talking, roughly when and how much. It cannot read the contents.")
         FeatureLine("No multi-device", "One identity per install. No sync, no backups, no recovery. That is a trade, not an oversight.")
-        FeatureLine("Small network surface", "Same Wi-Fi or a known address. No NAT traversal, no TURN, nothing clever that becomes a service.")
 
         Spacer(Modifier.height(20.dp))
         Card {
@@ -69,7 +80,9 @@ fun AboutScreen(controller: InTouchController) {
         }
 
         Spacer(Modifier.height(14.dp))
-        OutlinedButton(
+        OutlinePill(
+            text = "intouch.cculture.net",
+            height = 46.dp,
             onClick = {
                 runCatching {
                     context.startActivity(
@@ -78,7 +91,7 @@ fun AboutScreen(controller: InTouchController) {
                     )
                 }
             },
-        ) { Text("intouch.cculture.net") }
+        )
 
         Spacer(Modifier.height(20.dp))
     }

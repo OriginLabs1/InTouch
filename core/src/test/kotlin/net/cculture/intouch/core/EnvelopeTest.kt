@@ -1,6 +1,9 @@
 package net.cculture.intouch.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -122,6 +125,112 @@ class PairingTest {
         assertEquals(null, PairingInfo.parse("intouch://pair?v=1&id=zz"))
         assertEquals(null, PairingInfo.parse("intouch://pair?v=2&id=00"))
         assertEquals(null, PairingInfo.parse("https://example.com"))
+    }
+
+    @Test
+    fun `a ticket-only code is enough to reach a peer`() {
+        val identity = Identity.create("Ada")
+        val ticket = "endpointa" + "a".repeat(44)
+        val pairing = PairingInfo.from(identity.toPublic(), null, null, ticket)
+        val parsed = PairingInfo.parse(pairing.uri())!!
+        assertEquals(ticket, parsed.ticket)
+        assertEquals(null, parsed.host)
+        assertEquals(null, parsed.port)
+        assert(parsed.hasGlobalRoute)
+    }
+
+    @Test
+    fun `a passing ticket and a lan address can travel together`() {
+        val identity = Identity.create("Ada")
+        val ticket = "endpointa" + "b".repeat(44)
+        val pairing = PairingInfo.from(identity.toPublic(), "10.0.0.7", 48211, ticket)
+        val parsed = PairingInfo.parse(pairing.uri())!!
+        assertEquals(ticket, parsed.ticket)
+        assertEquals("10.0.0.7", parsed.host)
+        assertEquals(48211, parsed.port)
+        assert(parsed.hasLanRoute)
+        assert(parsed.hasGlobalRoute)
+    }
+
+    @Test
+    fun `version one codes still parse`() {
+        val identity = Identity.create("Ada")
+        val legacy = "intouch://pair?v=1&id=${identity.id}&name=Ada&pk=" +
+            java.net.URLEncoder.encode(identity.toPublic().publicKey, "UTF-8") +
+            "&h=192.168.0.9&p=48211"
+        val parsed = PairingInfo.parse(legacy)!!
+        assertEquals("192.168.0.9", parsed.host)
+        assertEquals(48211, parsed.port)
+        assertEquals(null, parsed.ticket)
+    }
+
+    @Test
+    fun `a code with no route is rejected`() {
+        val identity = Identity.create("Ada")
+        assertThrows(IllegalArgumentException::class.java) {
+            PairingInfo.from(identity.toPublic(), null, null, null)
+        }
+    }
+
+    @Test
+    fun `a share link round trips through the https fragment`() {
+        val identity = Identity.create("Ada Lovelace")
+        val ticket = "endpointa" + "c".repeat(44)
+        val pairing = PairingInfo.from(identity.toPublic(), "10.0.0.7", 48211, ticket)
+        val link = pairing.shareUri()
+        assertTrue(link.startsWith("https://intouch.cculture.net/join#v=2&"))
+        assertFalse(link.substringBefore('#').contains(pairing.publicKey))
+        val parsed = PairingInfo.parse(link)!!
+        assertEquals(pairing.id, parsed.id)
+        assertEquals(pairing.name, parsed.name)
+        assertEquals(pairing.publicKey, parsed.publicKey)
+        assertEquals("10.0.0.7", parsed.host)
+        assertEquals(48211, parsed.port)
+        assertEquals(ticket, parsed.ticket)
+    }
+
+    @Test
+    fun `the share link accepts a query payload but rejects other hosts and paths`() {
+        val identity = Identity.create("Ada")
+        val pairing = PairingInfo.from(identity.toPublic(), "10.0.0.7", 48211)
+        val query = pairing.shareUri().substringAfter('#')
+        assertNotNull(
+            PairingInfo.parse("https://intouch.cculture.net/join?$query"),
+        )
+        assertEquals(null, PairingInfo.parse("https://evil.example/join#$query"))
+        assertEquals(null, PairingInfo.parse("https://intouch.cculture.net/other#$query"))
+        assertEquals(null, PairingInfo.parse("https://intouch.cculture.net.evil.example/join#$query"))
+        assertEquals(null, PairingInfo.parse("https://user@intouch.cculture.net/join#$query"))
+    }
+
+    @Test
+    fun `a global-only share link round trips`() {
+        val identity = Identity.create("Grace")
+        val ticket = "endpoint" + "d".repeat(45)
+        val pairing = PairingInfo.from(identity.toPublic(), null, null, ticket)
+        val parsed = PairingInfo.parse(pairing.shareUri())!!
+        assertEquals(ticket, parsed.ticket)
+        assertNull(parsed.host)
+        assertNull(parsed.port)
+    }
+
+    @Test
+    fun `a tampered share link is rejected`() {
+        val identity = Identity.create("Ada")
+        val pairing = PairingInfo.from(identity.toPublic(), "10.0.0.7", 48211)
+        val other = Identity.create("Grace")
+        val tampered = pairing.shareUri().replace("id=${pairing.id}", "id=${other.id}")
+        assertEquals(null, PairingInfo.parse(tampered))
+    }
+
+    private fun assertThrows(type: Class<out Throwable>, block: () -> Unit) {
+        try {
+            block()
+        } catch (error: Throwable) {
+            if (type.isInstance(error)) return
+            throw error
+        }
+        throw AssertionError("expected ${type.simpleName}")
     }
 
     @Test

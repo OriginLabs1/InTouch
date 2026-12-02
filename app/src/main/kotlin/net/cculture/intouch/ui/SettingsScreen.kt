@@ -3,15 +3,14 @@ package net.cculture.intouch.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +39,7 @@ fun SettingsScreen(controller: InTouchController) {
         title = "Settings",
         eyebrow = "This device",
         onBack = { controller.back() },
+        bottom = { RootTabs(controller.route) { controller.openRootTab(it) } },
     ) {
         Card {
             Text("Display name", style = MaterialTheme.typography.titleMedium)
@@ -52,31 +52,46 @@ fun SettingsScreen(controller: InTouchController) {
             )
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
+                GradientButton(
+                    text = "Save name",
                     onClick = { controller.rename(name) },
                     enabled = name.isNotBlank() && name != identity?.name,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                ) { Text("Save name") }
+                    height = 48.dp,
+                )
                 Spacer(Modifier.padding(3.dp))
-                OutlinedButton(
-                    onClick = { controller.go(Route.MyCode) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                ) { Text("My code") }
+                Box(Modifier.weight(1f)) {
+                    OutlinePill(
+                        text = "My code",
+                        height = 48.dp,
+                        onClick = { controller.go(Route.MyCode) },
+                    )
+                }
             }
         }
 
         Spacer(Modifier.height(12.dp))
 
         Card {
-            Text("Direct network", style = MaterialTheme.typography.titleMedium)
+            Text("Encrypted transport", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             RowLabel("Listening", if (controller.status.listening) "yes" else "no")
+            RowLabel(
+                "Worldwide endpoint",
+                if (controller.myTicket != null) "ready" else "starting…",
+            )
             RowLabel("Address", controller.status.address ?: "no private address")
             RowLabel("Port", if (controller.status.port == 0) "—" else controller.status.port.toString())
             RowLabel("Nearby discovery", if (controller.status.discovering) "on" else "off")
-            RowLabel("Open direct sessions", controller.online.size.toString())
+            RowLabel("Open sessions", controller.online.size.toString())
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Peers connect directly when the network allows it. When NAT or a firewall blocks " +
+                    "a direct path, an encrypted relay forwards opaque packets — it never sees message " +
+                    "text, which is sealed by InTouch on the device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             controller.status.note?.let {
                 Spacer(Modifier.height(6.dp))
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
@@ -108,16 +123,16 @@ fun SettingsScreen(controller: InTouchController) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(
+            OutlinePill(
+                text = "Delete my identity and all messages",
+                height = 46.dp,
                 onClick = { confirmWipe = true },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(12.dp),
-            ) { Text("Delete my identity and all messages") }
+            )
         }
 
         Spacer(Modifier.height(14.dp))
         Text(
-            "InTouch ${BuildConfig.VERSION_NAME} · built from source · no analytics, no crash reporting, no network calls except to the peer you choose.",
+            "InTouch ${BuildConfig.VERSION_NAME} · built from source · no analytics, no crash reporting, no readable server.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

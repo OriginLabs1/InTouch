@@ -1,0 +1,8 @@
+# Cloudflare Pages does not upload dot-directories, so the App Links file is
+# stored at /assetlinks.json and served at the path Android verifies.
+/.well-known/assetlinks.json  /assetlinks.json  200
+
+# Pages rejects files above 25 MiB, and the universal APK is ~29 MB with the
+# iroh native libraries for both ABIs. The signed artifact lives on GitHub
+# Releases; this stable path keeps the QR code and links permanent.
+/downloads/InTouch-0.2.0.apk  https://github.com/OriginLabs1/InTouch/releases/download/v0.2.0/InTouch-0.2.0.apk  302

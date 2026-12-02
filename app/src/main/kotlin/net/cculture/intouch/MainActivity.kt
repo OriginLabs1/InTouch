@@ -1,7 +1,10 @@
 package net.cculture.intouch
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -15,7 +18,7 @@ import net.cculture.intouch.ui.theme.InTouchTheme
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var controller: InTouchController
+    private val controller: InTouchController get() = (application as InTouchApp).controller
     private var externalCode by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,9 +27,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
-        controller = InTouchController(applicationContext)
         externalCode = intent?.dataString
-        controller.start()
 
         setContent {
             InTouchTheme(darkTheme = true) {
@@ -43,20 +44,49 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         intent.dataString?.let { externalCode = it }
+        openFromNotification(intent)
     }
 
     override fun onStart() {
         super.onStart()
-        if (::controller.isInitialized) controller.resume()
+        controller.setUiVisible(true)
+        controller.resume()
+        if (controller.identity != null) {
+            // A foreground service keeps the encrypted endpoint open when the screen
+            // is off. Started here, from a visible activity, so Android's background
+            // start limits do not apply.
+            InTouchService.start(this)
+            requestNotificationPermission()
+        }
+        openFromNotification(intent)
     }
 
     override fun onStop() {
-        if (::controller.isInitialized) controller.pause()
+        controller.setUiVisible(false)
         super.onStop()
     }
 
-    override fun onDestroy() {
-        if (::controller.isInitialized && isFinishing) controller.shutdown()
-        super.onDestroy()
+    private fun openFromNotification(intent: Intent?) {
+        val peerId = intent?.getStringExtra(EXTRA_PEER) ?: return
+        if (controller.identity == null) return
+        controller.go(Route.Chat(peerId))
+        intent.removeExtra(EXTRA_PEER)
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        runCatching {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+        }
+    }
+
+    companion object {
+        const val EXTRA_PEER = "net.cculture.intouch.extra.PEER"
+        private const val REQUEST_NOTIFICATIONS = 7
     }
 }

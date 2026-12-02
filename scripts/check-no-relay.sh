@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
-# Fails if anything relay-shaped, HTTP-client-shaped, push-shaped or analytics-shaped
-# enters the build. InTouch is direct peer-to-peer only; this is a merge gate.
+# Merge gate for the properties that actually matter after v0.2 adopted iroh:
+#   - no analytics, crash reporting or advertising SDK
+#   - no push provider that receives message contents
+#   - no HTTP client library in the app
+#   - no project-owned server directory
+#   - no PWA
+#   - only the expected Android permissions
+#   - no regression to the old "no infrastructure at all" claim
+#
+# Relays and UDP are allowed on purpose: they are part of iroh's documented
+# transport, and the docs explain that a relay sees ciphertext and metadata only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,22 +19,22 @@ fail() {
   status=1
 }
 
-echo "== checking build files for network / analytics dependencies"
-forbidden='okhttp|retrofit|ktor|firebase|crashlytics|play-services|google-services|com\.google\.android\.gms|workmanager|websocket|socket\.io|pusher|ably|signalr|appcenter'
+echo "== checking build files for analytics, push and HTTP SDKs"
+forbidden='okhttp|retrofit|ktor|firebase|crashlytics|play-services|google-services|com\.google\.android\.gms|workmanager|websocket|socket\.io|pusher|ably|signalr|appcenter|sentry|onesignal|mixpanel|amplitude|datadog|volley|unityads|applovin'
 if grep -RniE "$forbidden" \
   --include='*.gradle.kts' --include='*.toml' \
   build.gradle.kts settings.gradle.kts app core gradle 2>/dev/null; then
-  fail "a relay/HTTP/analytics dependency appeared in the build files"
+  fail "an analytics/push/HTTP dependency appeared in the build files"
 fi
 
-echo "== checking app and core sources for HTTP clients or relay endpoints"
-if grep -RnE 'HttpURLConnection|java\.net\.http|OkHttpClient|new URL\(|WebSocket|relay\.|turn:|stun:' \
+echo "== checking app and core sources for HTTP clients"
+if grep -RnE 'HttpURLConnection|java\.net\.http|OkHttpClient|new URL\(|WebSocket|Socket\.IO' \
   app/src/main/kotlin core/src/main/kotlin 2>/dev/null; then
-  fail "an HTTP client, WebSocket or relay endpoint appeared in app code"
+  fail "an HTTP client or WebSocket appeared in app code"
 fi
 
 echo "== checking that only expected permissions are requested"
-allowed='android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE|android.permission.ACCESS_WIFI_STATE|android.permission.CHANGE_WIFI_MULTICAST_STATE|android.permission.CAMERA'
+allowed='android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE|android.permission.ACCESS_WIFI_STATE|android.permission.CHANGE_WIFI_MULTICAST_STATE|android.permission.CAMERA|android.permission.FOREGROUND_SERVICE|android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING|android.permission.POST_NOTIFICATIONS'
 while IFS= read -r permission; do
   name="$(printf '%s' "$permission" | sed -E 's/.*android:name="([^"]+)".*/\1/')"
   if ! printf '%s' "$name" | grep -qE "^($allowed)$"; then
@@ -38,18 +47,25 @@ if find site -maxdepth 3 \( -name 'sw.js' -o -name 'service-worker.js' -o -name 
   fail "a service worker or web app manifest appeared in site/ (InTouch is not a PWA)"
 fi
 
-echo "== checking that no server component exists"
+echo "== checking that no project-owned server component exists"
 for dir in server backend relay mailbox api; do
   if [ -d "$dir" ]; then
-    fail "a '$dir' directory exists; InTouch has no server component"
+    fail "a '$dir' directory exists; InTouch has no project-owned server"
   fi
 done
 
+echo "== checking public copy for the old absolute claim"
+if grep -RniE 'no servers?, no relay|no relay, no mailbox|no server\. no relay|built for (direct|serverless) connections' \
+  README.md docs site/index.html site/docs.html 2>/dev/null; then
+  fail "public copy still claims there is no infrastructure at all; describe the encrypted relay honestly"
+fi
+
 if [ "$status" -ne 0 ]; then
   echo
-  echo "No-relay check failed." >&2
+  echo "Merge gate failed." >&2
   exit 1
 fi
 
 echo
-echo "OK: no relay, no HTTP client, no analytics, no push, no PWA."
+echo "OK: no analytics, no push provider, no HTTP client, no project-owned server, no PWA."
+echo "OK: relay fallback is provided only by iroh and documented as content-blind."

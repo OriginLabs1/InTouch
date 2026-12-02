@@ -27,6 +27,9 @@ echo "== no-relay gate"
 echo "== core tests"
 $GRADLE --no-daemon --console=plain :core:test
 
+echo "== transport tests"
+$GRADLE --no-daemon --console=plain :app:testDebugUnitTest
+
 echo "== release build ($VERSION / $VERSION_CODE)"
 $GRADLE --no-daemon --console=plain :app:assembleRelease
 

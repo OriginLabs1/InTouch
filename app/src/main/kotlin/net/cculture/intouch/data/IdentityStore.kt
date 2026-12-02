@@ -37,9 +37,24 @@ class IdentityStore(context: Context, private val vault: Vault) {
         vault.deleteKey()
     }
 
+    /**
+     * The 32-byte seed behind this device's iroh node key. It is generated once and
+     * kept beside the identity so the ticket in a shared code stays valid across
+     * restarts; it is a transport key, not the messaging identity.
+     */
+    fun irohSecret(): ByteArray {
+        prefs.getString(KEY_IROH, null)?.let { sealed ->
+            runCatching { return Crypto.unb64(vault.open(sealed)) }
+        }
+        val seed = Crypto.randomBytes(32)
+        prefs.edit().putString(KEY_IROH, vault.seal(Crypto.b64(seed))).apply()
+        return seed
+    }
+
     private companion object {
         const val KEY_PRIVATE = "private"
         const val KEY_PUBLIC = "public"
         const val KEY_NAME = "name"
+        const val KEY_IROH = "iroh"
     }
 }

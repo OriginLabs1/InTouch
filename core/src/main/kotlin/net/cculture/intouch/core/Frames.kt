@@ -11,18 +11,56 @@ import java.io.OutputStream
  * bounded: no frame may exceed [Protocol.MAX_FRAME_BYTES].
  */
 object Frames {
-    fun write(output: OutputStream, type: Int, payload: ByteArray = ByteArray(0)) {
+    /**
+     * A channel that already knows how to move bytes. The blocking [InputStream]
+     * and [OutputStream] paths below are for plain sockets; [Channel] lets the same
+     * framing ride on transports whose reads and writes suspend, such as QUIC.
+     */
+    interface Channel {
+        /** Reads exactly [size] bytes, or returns null if the stream ended first. */
+        suspend fun read(size: Int): ByteArray?
+
+        suspend fun write(bytes: ByteArray)
+    }
+
+    fun encode(type: Int, payload: ByteArray = ByteArray(0)): ByteArray {
         require(type in 1..255) { "invalid frame type" }
         require(payload.size + 1 <= Protocol.MAX_FRAME_BYTES) { "frame too large" }
         val total = payload.size + 1
-        output.write(byteArrayOf(
-            (total ushr 24).toByte(),
-            (total ushr 16).toByte(),
-            (total ushr 8).toByte(),
-            total.toByte(),
-            type.toByte(),
-        ))
-        if (payload.isNotEmpty()) output.write(payload)
+        val out = ByteArray(5 + payload.size)
+        out[0] = (total ushr 24).toByte()
+        out[1] = (total ushr 16).toByte()
+        out[2] = (total ushr 8).toByte()
+        out[3] = total.toByte()
+        out[4] = type.toByte()
+        payload.copyInto(out, 5)
+        return out
+    }
+
+    suspend fun write(channel: Channel, type: Int, payload: ByteArray = ByteArray(0)) {
+        channel.write(encode(type, payload))
+    }
+
+    suspend fun read(channel: Channel): Frame? {
+        val header = channel.read(4) ?: return null
+        val total = ((header[0].toInt() and 0xff) shl 24) or
+            ((header[1].toInt() and 0xff) shl 16) or
+            ((header[2].toInt() and 0xff) shl 8) or
+            (header[3].toInt() and 0xff)
+        if (total < 1 || total > Protocol.MAX_FRAME_BYTES) {
+            throw IOException("invalid frame length: $total")
+        }
+        val type = channel.read(1) ?: throw EOFException("truncated frame")
+        val payload = if (total > 1) {
+            channel.read(total - 1) ?: throw EOFException("truncated frame")
+        } else {
+            ByteArray(0)
+        }
+        return Frame(type[0].toInt() and 0xff, payload)
+    }
+
+    fun write(output: OutputStream, type: Int, payload: ByteArray = ByteArray(0)) {
+        output.write(encode(type, payload))
         output.flush()
     }
 

@@ -9,6 +9,7 @@ coroutines = "1.9.0"
 serialization = "1.9.0"
 zxingCore = "3.5.3"
 zxingEmbedded = "4.3.0"
+iroh = "1.2.0"
 junit = "4.13.2"
 compileSdk = "36"
 minSdk = "26"
@@ -28,6 +29,7 @@ compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material-icons-core = { module = "androidx.compose.material:material-icons-core" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxingCore" }
 zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxingEmbedded" }
+iroh-android = { module = "computer.iroh:iroh-android", version.ref = "iroh" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

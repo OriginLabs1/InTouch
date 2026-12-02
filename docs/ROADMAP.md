@@ -1,36 +1,40 @@
 # Roadmap
 
-InTouch is a direct, serverless messenger. Anything that would require a relay, a mailbox or an
-account is out of scope permanently, not scheduled for later.
+InTouch is a two-person, end-to-end encrypted messenger with no account and no server that can
+read messages. Reachability is provided by a public peer-to-peer transport (iroh), with an
+encrypted relay fallback. A feature that would require a central service to read, forge or retain
+message contents is out of scope permanently.
 
-## v0.1 — shipped
+## v0.2 — shipped
 
-- Native Android app, Kotlin + Compose, minSdk 26.
-- P-256 identity, ECDH/HKDF/AES-256-GCM handshake and message encryption.
-- QR and address pairing, DNS-SD discovery, direct TCP sessions.
-- Local encrypted store, outbox with acknowledgement, safety numbers.
-- Signed APK on GitHub Releases and this website, with checksums.
+- iroh QUIC transport with a stable endpoint ticket, global discovery, NAT hole punching and
+  encrypted relay fallback.
+- Pairing code v2: carries the peer’s ticket; LAN address is optional; v1 codes still parse.
+- Transport-agnostic sessions: the same handshake, envelope, outbox and ACK logic runs over a LAN
+  TCP socket or an iroh stream.
+- App-scoped controller plus a foreground listener service and message notifications, so messages
+  can arrive with the screen off.
+- Database v2 with an additive `last_ticket` column; no message loss on upgrade.
+- Host test that runs two real iroh endpoints and exchanges a framed message over QUIC.
+- Docs, threat model, privacy page, site copy and the merge gate rewritten around the real
+  transport model.
+- New signed APK and versioned site assets.
 
-## v0.2 — make it practical
+## v0.3 — offline delivery and a stronger protocol
 
-- Foreground service with a persistent notification, so messages arrive while the screen is
-  off — still direct, still no server.
-- Session resumption between known peers without rescanning (cached last address + discovery).
-- Retry pacing and a visible outbox per chat.
+- **Blind ciphertext replicas** for store-and-forward when the recipient is offline: a replica
+  stores an opaque sealed envelope with a retention limit and a deletion rule, cannot read it,
+  and cannot forge it. This is a separate design and must be documented before it ships.
+- **Ratchet** (Double Ratchet style) on top of the current handshake, with a documented migration
+  for existing contacts.
+- **Self-hosted relay option** for people who do not want to use the default n0 relays.
+- Retry pacing and a visible outbox per chat; better battery behaviour for the listener.
 - R8 shrinking and an archived mapping file per release; smaller APK.
-- Instrumented tests for the database and pairing flows.
-
-## v0.3 — stronger protocol
-
-- Symmetric-key ratchet (Double Ratchet style) on top of the current handshake, with a
-  documented migration for existing contacts.
-- Key rotation and a "new identity" flow that tells peers explicitly.
-- Padding to bucket message sizes (coarse, optional).
-- Independent protocol review before any of this is called stable.
+- Instrumented tests for the database, notifications and pairing flows.
 
 ## v0.4 — useful beyond text
 
-- Photo and file transfer over the same socket, chunked and bounded, with the same envelope.
+- Photo and file transfer over the same session, chunked and bounded, with the same envelope.
 - Voice notes, if they can be done without adding a media server.
 - Message search that stays local.
 
@@ -43,9 +47,10 @@ account is out of scope permanently, not scheduled for later.
 
 ## Never
 
-- A relay, TURN server, mailbox or store-and-forward service.
-- Accounts, phone-number registration or a directory.
+- A server that can read, forge or retain message contents.
+- Accounts, phone-number registration or a contact directory.
 - A PWA or a browser build.
 - Analytics, crash reporting or advertising SDKs.
+- A push provider that receives message contents.
 - Cloud backup or multi-device sync.
 - Group messaging without a proper group key agreement.

@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
 class SessionManager(
     private val scope: CoroutineScope,
     private val identityProvider: () -> Identity?,
+    private val iroh: IrohTransport,
     private val listener: Listener,
 ) : PeerSession.Callbacks {
 
@@ -51,7 +52,7 @@ class SessionManager(
                 val socket = Socket()
                 socket.connect(InetSocketAddress(host, port), Protocol.CONNECT_TIMEOUT_MS)
                 val session = PeerSession(
-                    socket = socket,
+                    link = SocketLink(socket, outbound = true),
                     role = PeerSession.Role.INITIATOR,
                     identity = identity,
                     expected = expected,
@@ -68,14 +69,42 @@ class SessionManager(
         }
     }
 
-    fun accept(socket: Socket) {
+    /** Dial a peer anywhere using the ticket from their pairing code. */
+    fun connectToTicket(ticket: String, expected: PublicIdentity?, verified: Boolean) {
         val identity = identityProvider() ?: run {
-            runCatching { socket.close() }
+            listener.onSessionError("Create your identity first.")
+            return
+        }
+        val key = expected?.id ?: ticket
+        if (!connecting.add(key)) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                val link = iroh.dial(ticket)
+                PeerSession(
+                    link = link,
+                    role = PeerSession.Role.INITIATOR,
+                    identity = identity,
+                    expected = expected,
+                    expectedVerified = verified,
+                    scope = scope,
+                    callbacks = this@SessionManager,
+                ).run()
+            } catch (error: Exception) {
+                listener.onSessionError(friendly(error))
+            } finally {
+                connecting.remove(key)
+            }
+        }
+    }
+
+    fun accept(link: PeerLink) {
+        val identity = identityProvider() ?: run {
+            link.close()
             return
         }
         scope.launch(Dispatchers.IO) {
             PeerSession(
-                socket = socket,
+                link = link,
                 role = PeerSession.Role.RESPONDER,
                 identity = identity,
                 expected = null,
@@ -84,6 +113,10 @@ class SessionManager(
                 callbacks = this@SessionManager,
             ).run()
         }
+    }
+
+    fun accept(socket: Socket) {
+        accept(SocketLink(socket, outbound = false))
     }
 
     fun sessionFor(peerId: String): PeerSession? = sessions[peerId]
@@ -145,10 +178,11 @@ class SessionManager(
 
     private fun friendly(error: Throwable): String = when (error) {
         is HandshakeException -> "The other device could not be verified. Try a fresh code."
-        is SocketTimeoutException -> "The connection timed out. Check that both devices are on the same network."
+        is SocketTimeoutException -> "The connection timed out. Try again, or put both phones on the same Wi-Fi."
         is ConnectException, is NoRouteToHostException -> "No InTouch device answered at that address."
         is UnknownHostException -> "That address could not be found."
-        else -> "The direct connection closed."
+        else -> error.message?.takeIf { it.isNotBlank() }?.let { "Could not connect: $it" }
+            ?: "The direct connection closed."
     }
 
     fun newMessage(text: String): WireMessage = WireMessage(

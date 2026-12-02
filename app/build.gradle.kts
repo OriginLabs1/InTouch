@@ -27,6 +27,12 @@ android {
         versionCode = intouchVersionCode
         versionName = intouchVersionName
 
+        ndk {
+            // iroh ships 16 KB-aligned native code for all Android ABIs. Ship the two
+            // that phones actually use; the emulator-only x86 builds would add ~29 MB.
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+
         buildConfigField("String", "SOURCE_URL", "\"https://github.com/OriginLabs1/InTouch\"")
         buildConfigField("String", "WEBSITE_URL", "\"https://intouch.cculture.net\"")
         buildConfigField("boolean", "IS_FOSS", "true")
@@ -51,9 +57,9 @@ android {
 
     buildTypes {
         release {
-            // v0.1 keeps the release build unminified on purpose: predictable stack traces
-            // and no R8/reflection surprises in the first signed build. Size is tracked in
-            // docs/DESIGN.md; shrinking is a v0.2 gate, not a release-day gamble.
+            // v0.2 keeps the release build unminified on purpose: predictable stack traces
+            // and no R8/reflection surprises while the iroh transport is new. Shrinking is
+            // tracked in the roadmap; the APK is bigger because of the native transport.
             isMinifyEnabled = false
             isShrinkResources = false
             signingConfig = signingConfigs.findByName("release")
@@ -83,6 +89,11 @@ android {
 
     packaging {
         resources.excludes += setOf(
+            // iroh's JVM jar carries desktop libraries next to the Kotlin API. Android gets
+            // its own .so files from the iroh-android AAR, so these are 62 MB of dead weight.
+            "linux-*/**",
+            "darwin-*/**",
+            "win32-*/**",
             "META-INF/DEPENDENCIES",
             "META-INF/LICENSE",
             "META-INF/LICENSE.txt",
@@ -90,7 +101,14 @@ android {
             "META-INF/NOTICE.txt",
             "META-INF/AL2.0",
             "META-INF/LGPL2.1",
+            "META-INF/INDEX.LIST",
+            "META-INF/*.SF",
+            "META-INF/*.DSA",
+            "META-INF/*.RSA",
         )
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 
     testOptions {
@@ -123,5 +141,10 @@ dependencies {
     implementation(libs.zxing.core)
     implementation(libs.zxing.android.embedded)
 
+    implementation(libs.iroh.android)
+
     testImplementation(libs.junit)
+    // iroh-android ships the Android JNA native and excludes the desktop one, but
+    // local JVM tests load JNA from the classpath and need its jnidispatch resource.
+    testImplementation("net.java.dev.jna:jna:5.15.0")
 }

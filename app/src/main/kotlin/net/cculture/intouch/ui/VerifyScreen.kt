@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -82,23 +80,21 @@ fun VerifyScreen(controller: InTouchController, peerId: String) {
         }
 
         Spacer(Modifier.height(16.dp))
-        Button(
+        GradientButton(
+            text = if (peer.verified) "Verified on this device" else "They match — mark as verified",
             onClick = { controller.markVerified(peerId) },
             enabled = !peer.verified,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            Text(if (peer.verified) "Verified on this device" else "They match — mark as verified")
-        }
+            height = 52.dp,
+        )
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(
+        OutlinePill(
+            text = "Copy safety number",
+            height = 46.dp,
             onClick = {
                 clipboard.setText(AnnotatedString(number))
                 controller.notice = "Safety number copied."
             },
-            modifier = Modifier.fillMaxWidth().height(46.dp),
-            shape = RoundedCornerShape(14.dp),
-        ) { Text("Copy safety number") }
+        )
 
         Spacer(Modifier.height(20.dp))
         Text(
@@ -108,11 +104,11 @@ fun VerifyScreen(controller: InTouchController, peerId: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(
+        OutlinePill(
+            text = "Remove contact",
+            height = 46.dp,
             onClick = { controller.forgetPeer(peerId) },
-            modifier = Modifier.fillMaxWidth().height(46.dp),
-            shape = RoundedCornerShape(14.dp),
-        ) { Text("Remove contact") }
+        )
         Spacer(Modifier.height(20.dp))
     }
 }

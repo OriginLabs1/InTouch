@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature
         android:name="android.hardware.camera"
@@ -15,6 +18,7 @@
         android:required="false" />
 
     <application
+        android:name=".InTouchApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
@@ -24,6 +28,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.InTouch"
         android:usesCleartextTraffic="false">
+
+        <service
+            android:name=".InTouchService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
 
         <activity
             android:name=".MainActivity"
@@ -44,6 +53,21 @@
                 <data
                     android:host="pair"
                     android:scheme="intouch" />
+            </intent-filter>
+
+            <!--
+              The same invite as a normal https link. With /.well-known/assetlinks.json
+              on the site, Android verifies the domain and opens InTouch directly; the
+              key and ticket stay in the fragment and never reach the web server.
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="intouch.cculture.net"
+                    android:pathPrefix="/join"
+                    android:scheme="https" />
             </intent-filter>
         </activity>
     </application>

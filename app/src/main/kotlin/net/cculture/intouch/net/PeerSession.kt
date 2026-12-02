@@ -1,5 +1,6 @@
 package net.cculture.intouch.net
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -8,7 +9,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import net.cculture.intouch.core.Auth
 import net.cculture.intouch.core.Crypto
@@ -23,22 +24,19 @@ import net.cculture.intouch.core.Protocol
 import net.cculture.intouch.core.PublicIdentity
 import net.cculture.intouch.core.SessionKeys
 import net.cculture.intouch.core.WireMessage
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
-import java.io.InputStream
-import java.io.OutputStream
-import java.net.Socket
-import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * One live, direct, end-to-end encrypted session. It performs the handshake,
- * then carries framed messages until the socket closes. There is no queue,
- * relay or mailbox: if the socket is gone, the message waits on the sender's
- * device and is retried on the next direct connection.
+ * One live, end-to-end encrypted session. It performs the identity handshake,
+ * then carries framed messages until the link closes. The transport underneath
+ * may be a LAN socket or an iroh QUIC stream; nothing above this class changes.
+ *
+ * There is still no server-side queue: if the link is gone, the message waits on
+ * the sender's device and is retried on the next connection. Offline delivery is
+ * the v0.3 blind-replica work, not something this class pretends to do.
  */
 class PeerSession(
-    private val socket: Socket,
+    private val link: PeerLink,
     private val role: Role,
     private val identity: Identity,
     private val expected: PublicIdentity?,
@@ -61,8 +59,6 @@ class PeerSession(
     private val writeMutex = Mutex()
     private val closed = AtomicBoolean(false)
     private var keepAlive: Job? = null
-    private lateinit var input: InputStream
-    private lateinit var output: OutputStream
 
     @Volatile
     var peer: PublicIdentity? = null
@@ -72,15 +68,13 @@ class PeerSession(
     var verified: Boolean = false
         private set
 
-    @Volatile
-    var remoteHost: String = ""
-        private set
+    val remoteHost: String = link.remoteHost
+    val remotePort: Int = link.remotePort
 
-    @Volatile
-    var remotePort: Int = 0
-        private set
+    /** The peer's iroh ticket when this link came from the global transport. */
+    val ticket: String? get() = link.ticket
 
-    /** True when this device dialled the peer, so [remotePort] is their listening port. */
+    /** True when this device dialled the peer. */
     val outbound: Boolean = role == Role.INITIATOR
 
     lateinit var keys: SessionKeys
@@ -88,23 +82,16 @@ class PeerSession(
 
     val peerId: String? get() = peer?.id
     val sessionId: String get() = if (::keys.isInitialized) keys.sessionId else ""
+    val route: String get() = link.label
 
     suspend fun run() {
         try {
-            withContext(Dispatchers.IO) {
-                socket.tcpNoDelay = true
-                socket.soTimeout = Protocol.HANDSHAKE_TIMEOUT_MS
-                remoteHost = socket.inetAddress?.hostAddress.orEmpty()
-                remotePort = socket.port
-                input = BufferedInputStream(socket.getInputStream())
-                output = BufferedOutputStream(socket.getOutputStream())
-
-                performHandshake()
-                socket.soTimeout = 90_000
-                callbacks.onReady(this@PeerSession)
-                startKeepAlive()
-                readLoop()
-            }
+            withTimeout(Protocol.HANDSHAKE_TIMEOUT_MS.toLong()) { performHandshake() }
+            callbacks.onReady(this@PeerSession)
+            startKeepAlive()
+            readLoop()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             if (!closed.get()) callbacks.onError(this@PeerSession, error)
         } finally {
@@ -122,7 +109,7 @@ class PeerSession(
         if (!closed.compareAndSet(false, true)) return
         keepAlive?.cancel()
         keepAlive = null
-        runCatching { socket.close() }
+        runCatching { link.close() }
     }
 
     private suspend fun performHandshake() {
@@ -181,9 +168,9 @@ class PeerSession(
     private suspend fun readLoop() {
         while (!closed.get()) {
             val frame = try {
-                Frames.read(input) ?: break
-            } catch (_: SocketTimeoutException) {
-                break
+                Frames.read(link) ?: break
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 break
             }
@@ -216,7 +203,7 @@ class PeerSession(
     }
 
     private suspend fun readHello(): Hello {
-        val frame = Frames.read(input) ?: throw HandshakeException("connection closed during handshake")
+        val frame = Frames.read(link) ?: throw HandshakeException("connection closed during handshake")
         if (frame.type != FrameType.HELLO || frame.payload.size > 8192) {
             throw HandshakeException("unexpected handshake frame")
         }
@@ -226,7 +213,7 @@ class PeerSession(
     }
 
     private suspend fun readAuth(): Auth {
-        val frame = Frames.read(input) ?: throw HandshakeException("connection closed during handshake")
+        val frame = Frames.read(link) ?: throw HandshakeException("connection closed during handshake")
         if (frame.type != FrameType.AUTH || frame.payload.size > 1024) {
             throw HandshakeException("unexpected authentication frame")
         }
@@ -242,6 +229,8 @@ class PeerSession(
                 if (closed.get()) break
                 try {
                     write(FrameType.PING)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     close()
                     break
@@ -253,7 +242,7 @@ class PeerSession(
     private suspend fun write(type: Int, payload: ByteArray = ByteArray(0)) {
         writeMutex.withLock {
             if (closed.get()) throw IllegalStateException("session closed")
-            Frames.write(output, type, payload)
+            Frames.write(link, type, payload)
         }
     }
 }

@@ -20,7 +20,8 @@ class IntouchDatabase(context: Context, private val vault: Vault) :
                 verified INTEGER NOT NULL DEFAULT 0,
                 last_seen INTEGER NOT NULL DEFAULT 0,
                 last_host TEXT,
-                last_port INTEGER
+                last_port INTEGER,
+                last_ticket TEXT
             )
             """.trimIndent(),
         )
@@ -41,8 +42,11 @@ class IntouchDatabase(context: Context, private val vault: Vault) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // v0.1 has one schema. A future version will ship an explicit migration;
-        // dropping user messages is never an acceptable upgrade strategy.
+        // Additive migrations only. Dropping user messages is never an acceptable
+        // upgrade strategy, so each version appends a column and keeps the rest.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE peers ADD COLUMN last_ticket TEXT")
+        }
     }
 
     fun upsertPeer(peer: PeerRecord) {
@@ -55,6 +59,7 @@ class IntouchDatabase(context: Context, private val vault: Vault) :
             put("last_seen", peer.lastSeen)
             if (peer.lastHost == null) putNull("last_host") else put("last_host", peer.lastHost)
             if (peer.lastPort == null) putNull("last_port") else put("last_port", peer.lastPort)
+            if (peer.lastTicket == null) putNull("last_ticket") else put("last_ticket", peer.lastTicket)
         }
         writableDatabase.insertWithOnConflict("peers", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -66,6 +71,7 @@ class IntouchDatabase(context: Context, private val vault: Vault) :
             put("verified", if (peer.verified) 1 else 0)
             if (peer.lastHost == null) putNull("last_host") else put("last_host", peer.lastHost)
             if (peer.lastPort == null) putNull("last_port") else put("last_port", peer.lastPort)
+            if (peer.lastTicket == null) putNull("last_ticket") else put("last_ticket", peer.lastTicket)
         }
         writableDatabase.update("peers", values, "id = ?", arrayOf(peer.id))
     }
@@ -239,6 +245,7 @@ class IntouchDatabase(context: Context, private val vault: Vault) :
             lastSeen = getLong(getColumnIndexOrThrow("last_seen")),
             lastHost = getColumnIndex("last_host").let { if (isNull(it)) null else getString(it) },
             lastPort = getColumnIndex("last_port").let { if (isNull(it)) null else getInt(it) },
+            lastTicket = getColumnIndex("last_ticket").let { if (isNull(it)) null else getString(it) },
         )
     }
 
@@ -261,6 +268,6 @@ class IntouchDatabase(context: Context, private val vault: Vault) :
 
     private companion object {
         const val NAME = "intouch.db"
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }

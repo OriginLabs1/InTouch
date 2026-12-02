@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.cculture.intouch.core.DisplayName
 import net.cculture.intouch.core.Envelope
@@ -26,8 +25,10 @@ import net.cculture.intouch.data.MessageRecord
 import net.cculture.intouch.data.NetStatus
 import net.cculture.intouch.data.PeerRecord
 import net.cculture.intouch.data.Vault
+import net.cculture.intouch.net.IrohTransport
 import net.cculture.intouch.net.LanDiscovery
 import net.cculture.intouch.net.LocalAddress
+import net.cculture.intouch.net.PeerLink
 import net.cculture.intouch.net.PeerServer
 import net.cculture.intouch.net.PeerSession
 import net.cculture.intouch.net.SessionManager
@@ -45,10 +46,13 @@ sealed interface Route {
 }
 
 /**
- * The whole app is this object: an identity, a local database, one listening
- * socket and a UI state. There is no backend to talk to. When the app is not in
- * the foreground, nothing listens and nothing is delivered — v0.1 is honest
- * about that instead of pretending a server will hold your messages.
+ * The whole app is this object: an identity, a local database, one local socket,
+ * one worldwide iroh endpoint and the UI state. There is no backend to talk to.
+ *
+ * The controller lives in [InTouchApp] for the life of the process so a foreground
+ * service can keep the endpoint open while the screen is off. When the process is
+ * gone, nothing listens; a sender's message waits on their device and is retried
+ * on the next connection. There is no server-side mailbox in this release.
  */
 class InTouchController(private val context: Context) {
 
@@ -57,9 +61,12 @@ class InTouchController(private val context: Context) {
     private val db = IntouchDatabase(context, vault)
     private val identityStore = IdentityStore(context, vault)
 
-    private val sessions = SessionManager(
+    private val iroh: IrohTransport = IrohTransport(scope) { link: PeerLink -> sessions.accept(link) }
+
+    private val sessions: SessionManager = SessionManager(
         scope = scope,
         identityProvider = { identity },
+        iroh = iroh,
         listener = object : SessionManager.Listener {
             override fun onSessionReady(session: PeerSession) = onReady(session)
             override fun onSessionMessage(session: PeerSession, message: WireMessage) =
@@ -85,6 +92,8 @@ class InTouchController(private val context: Context) {
         private set
     var status by mutableStateOf(NetStatus())
         private set
+    var myTicket by mutableStateOf<String?>(null)
+        private set
     var messages by mutableStateOf<List<MessageRecord>>(emptyList())
         private set
     var activePeer by mutableStateOf<PeerRecord?>(null)
@@ -98,6 +107,15 @@ class InTouchController(private val context: Context) {
 
     private val backStack = ArrayDeque<Route>()
     private var started = false
+
+    /** True while an activity is on screen; used to decide whether to notify. */
+    @Volatile
+    var uiVisible: Boolean = false
+        private set
+
+    fun setUiVisible(visible: Boolean) {
+        uiVisible = visible
+    }
 
     fun start() {
         if (started) return
@@ -120,9 +138,12 @@ class InTouchController(private val context: Context) {
         discovery?.stop()
         discovery = null
         sessions.closeAll()
+        iroh.stop()
+        myTicket = null
         server.stop()
         online = emptySet()
         status = status.copy(listening = false, discovering = false)
+        InTouchService.stop(context)
     }
 
     // ---------------------------------------------------------------- identity
@@ -138,6 +159,7 @@ class InTouchController(private val context: Context) {
         identityStore.save(created)
         busy = false
         adopt(created)
+        openNetwork()
         notice = "Your identity lives on this device only."
         return true
     }
@@ -159,7 +181,6 @@ class InTouchController(private val context: Context) {
         nameDraft = created.name
         refreshChats()
         route = Route.Chats
-        openNetwork()
     }
 
     private fun openNetwork() {
@@ -172,6 +193,16 @@ class InTouchController(private val context: Context) {
             port = port,
             discovering = true,
         )
+        scope.launch {
+            runCatching { iroh.start(identityStore.irohSecret()) }
+                .onSuccess { ticket ->
+                    myTicket = ticket
+                    show("Reachable worldwide.")
+                }
+                .onFailure { error ->
+                    show("Global transport unavailable: ${error.message ?: "unknown error"}")
+                }
+        }
         val listener = object : LanDiscovery.Listener {
             override fun onPeer(peer: DiscoveredPeer) {
                 scope.launch {
@@ -232,6 +263,21 @@ class InTouchController(private val context: Context) {
         refreshChats()
     }
 
+    /**
+     * Bottom-tab navigation. The tabs are roots, not a stack of their own: switching
+     * to Invite or Settings leaves Chats underneath so Back still has one sensible step.
+     */
+    fun openRootTab(target: Route) {
+        when (target) {
+            Route.Chats -> goRoot()
+            Route.MyCode, Route.Settings -> {
+                goRoot()
+                go(target)
+            }
+            else -> go(target)
+        }
+    }
+
     // -------------------------------------------------------------------- chats
 
     fun refreshChats() {
@@ -246,8 +292,13 @@ class InTouchController(private val context: Context) {
         db.markRead(peerId)
         val current = route
         if (current is Route.Chat && current.peerId == peerId) route = current
-        if (!sessions.isOnline(peerId) && peer.lastHost != null && peer.lastPort != null) {
-            sessions.connect(peer.lastHost, peer.lastPort, peer.toPublic(), peer.verified)
+        if (!sessions.isOnline(peerId)) {
+            val ticket = peer.lastTicket
+            if (ticket != null) {
+                sessions.connectToTicket(ticket, peer.toPublic(), peer.verified)
+            } else if (peer.lastHost != null && peer.lastPort != null) {
+                sessions.connect(peer.lastHost, peer.lastPort, peer.toPublic(), peer.verified)
+            }
         }
         refreshChats()
     }
@@ -268,7 +319,7 @@ class InTouchController(private val context: Context) {
                 db.markSent(message.id)
                 messages = db.messages(peer.id)
             } else {
-                notice = "Saved on this device. It will go out when ${peer.name} is directly reachable."
+                notice = "Saved on this device. It will go out when ${peer.name} is reachable."
             }
         }
     }
@@ -294,6 +345,7 @@ class InTouchController(private val context: Context) {
                     } else {
                         existing?.lastPort
                     },
+                    lastTicket = session.ticket ?: existing?.lastTicket,
                 ),
             )
             online = online + remote.id
@@ -335,6 +387,9 @@ class InTouchController(private val context: Context) {
             }
             refreshChats()
             if (!viewing) notice = "New message from ${remote.name}."
+            if (!uiVisible) {
+                Notifications.message(context, remote.name, message.text, remote.id)
+            }
         }
     }
 
@@ -359,9 +414,10 @@ class InTouchController(private val context: Context) {
 
     fun myPairing(): PairingInfo? {
         val current = identity ?: return null
-        val host = status.address ?: return null
-        if (status.port == 0) return null
-        return PairingInfo.from(current.toPublic(), host, status.port)
+        val host = status.address?.takeIf { status.port != 0 }
+        val port = status.port.takeIf { it != 0 }
+        if (host == null && myTicket == null) return null
+        return PairingInfo.from(current.toPublic(), host, port, myTicket)
     }
 
     fun handleCode(raw: String): Boolean {
@@ -375,33 +431,39 @@ class InTouchController(private val context: Context) {
             return false
         }
         val peer = db.peer(info.id)
-        if (peer == null) {
-            db.upsertPeer(
-                PeerRecord(
-                    id = info.id,
-                    name = info.name,
-                    publicKey = info.publicKey,
-                    fingerprint = info.fingerprint,
-                    // Scanning their code in person is an out-of-band check of this key.
-                    verified = true,
-                    lastSeen = System.currentTimeMillis(),
-                    lastHost = info.host,
-                    lastPort = info.port,
-                ),
+        val stored = if (peer == null) {
+            PeerRecord(
+                id = info.id,
+                name = info.name,
+                publicKey = info.publicKey,
+                fingerprint = info.fingerprint,
+                // Scanning their code in person is an out-of-band check of this key.
+                verified = true,
+                lastSeen = System.currentTimeMillis(),
+                lastHost = info.host,
+                lastPort = info.port,
+                lastTicket = info.ticket,
             )
         } else {
-            db.upsertPeer(
-                peer.copy(
-                    name = info.name,
-                    publicKey = info.publicKey,
-                    fingerprint = info.fingerprint,
-                    verified = true,
-                    lastHost = info.host,
-                    lastPort = info.port,
-                ),
+            peer.copy(
+                name = info.name,
+                publicKey = info.publicKey,
+                fingerprint = info.fingerprint,
+                verified = true,
+                lastHost = info.host ?: peer.lastHost,
+                lastPort = info.port ?: peer.lastPort,
+                lastTicket = info.ticket ?: peer.lastTicket,
             )
         }
-        sessions.connect(info.host, info.port, info.identity, true)
+        db.upsertPeer(stored)
+        val reachable = info.ticket
+        val lanHost = info.host
+        val lanPort = info.port
+        if (reachable != null) {
+            sessions.connectToTicket(reachable, info.identity, true)
+        } else if (lanHost != null && lanPort != null) {
+            sessions.connect(lanHost, lanPort, info.identity, true)
+        }
         go(Route.Chat(info.id))
         notice = "Code scanned. That key is now pinned to ${info.name}."
         return true
@@ -444,6 +506,12 @@ class InTouchController(private val context: Context) {
     }
 
     fun connectTo(peer: PeerRecord) {
+        val ticket = peer.lastTicket
+        if (ticket != null) {
+            sessions.connectToTicket(ticket, peer.toPublic(), peer.verified)
+            notice = "Trying ${peer.name}."
+            return
+        }
         val host = peer.lastHost ?: return
         val port = peer.lastPort ?: return
         sessions.connect(host, port, peer.toPublic(), peer.verified)
@@ -482,9 +550,13 @@ class InTouchController(private val context: Context) {
 
     fun clearEverything() {
         sessions.closeAll()
+        iroh.stop()
+        myTicket = null
         discovery?.stop()
         discovery = null
         server.stop()
+        InTouchService.stop(context)
+        Notifications.clearMessages(context)
         db.clearAll()
         identityStore.clear()
         identity = null
@@ -514,18 +586,9 @@ class InTouchController(private val context: Context) {
     fun pendingTotal(): Int = chats.sumOf { it.pending }
 
     fun deliveryLabel(state: DeliveryState): String = when (state) {
-        DeliveryState.PENDING -> "waiting for a direct link"
+        DeliveryState.PENDING -> "waiting to connect"
         DeliveryState.SENT -> "sent"
         DeliveryState.DELIVERED -> "delivered"
-    }
-
-    /** Called once the activity is finishing; keeps the process from leaking sockets. */
-    fun shutdown() {
-        pause()
-        scope.launch {
-            delay(50)
-            db.close()
-        }
     }
 
     fun shorten(value: String, head: Int = 10): String =

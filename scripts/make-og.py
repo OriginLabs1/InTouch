@@ -14,12 +14,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "site" / "assets"
 W, H = 1200, 630
 
-BG = (237, 245, 246)
-PAPER = (13, 28, 44)
-MUTED = (72, 96, 116)
-FAINT = (85, 108, 127)
-AZURE = (11, 106, 168)
-VIOLET = (106, 76, 147)
+BG = (7, 7, 11)
+PAPER = (244, 243, 250)
+MUTED = (167, 164, 186)
+FAINT = (138, 135, 158)
+VIOLET = (167, 139, 250)
+AZURE = (56, 189, 248)
+MINT = (52, 211, 153)
+LINE = (44, 44, 59)
 
 
 def load(font_path: pathlib.Path, size: int) -> ImageFont.FreeTypeFont:
@@ -46,44 +48,41 @@ def radial(img: Image.Image, cx: int, cy: int, rx: int, ry: int, color, alpha: i
 
 
 def main() -> None:
-    fraunces = ASSETS / "fonts" / "fraunces.woff2"
-    fraunces_italic = ASSETS / "fonts" / "fraunces-italic.woff2"
     inter = ASSETS / "fonts" / "inter.woff2"
 
     img = Image.new("RGB", (W, H), BG)
-    radial(img, 1060, -40, 700, 420, (207, 232, 247), 175)
-    radial(img, 40, 690, 520, 320, (202, 236, 229), 150)
-    radial(img, 1150, 640, 460, 300, (230, 220, 242), 110)
+    radial(img, 1060, -60, 720, 440, (76, 29, 149), 210)
+    radial(img, 40, 700, 540, 330, (6, 78, 59), 120)
+    radial(img, 1160, 650, 460, 300, (12, 74, 110), 120)
 
     d = ImageDraw.Draw(img)
-    mark = load(fraunces, 38)
-    title = load(fraunces, 86)
-    title_it = load(fraunces_italic, 86)
+    mark = load(inter, 38)
+    title = load(inter, 86)
     body = load(inter, 26)
     small = load(inter, 20)
     mono = load(inter, 18)
 
-    # Brand mark
-    d.line([(84, 96), (120, 96)], fill=AZURE, width=3)
-    d.ellipse([84 - 7, 96 - 7, 84 + 7, 96 + 7], fill=AZURE)
-    d.ellipse([120 - 7, 96 - 7, 120 + 7, 96 + 7], fill=AZURE)
-    d.text((144, 74), "InTouch", font=mark, fill=PAPER)
+    # Brand mark: two nodes on one line, like the app's chat glyph.
+    d.line([(84, 96), (120, 96)], fill=VIOLET, width=3)
+    d.ellipse([84 - 7, 96 - 7, 84 + 7, 96 + 7], fill=VIOLET)
+    d.ellipse([120 - 7, 96 - 7, 120 + 7, 96 + 7], fill=MINT)
+    d.text((144, 72), "InTouch", font=mark, fill=PAPER)
 
     # Headline
     d.text((84, 214), "A private line", font=title, fill=PAPER)
-    d.text((84, 306), "between ", font=title, fill=PAPER)
+    d.text((84, 310), "between ", font=title, fill=PAPER)
     w = d.textlength("between ", font=title)
-    d.text((84 + w, 306), "two phones.", font=title_it, fill=VIOLET)
+    d.text((84 + w, 310), "two phones.", font=title, fill=VIOLET)
 
     d.text(
-        (84, 430),
+        (84, 436),
         "Direct, end-to-end encrypted messages on Android.",
         font=body,
         fill=MUTED,
     )
-    d.text((84, 468), "No account. No server. No relay.", font=body, fill=MUTED)
+    d.text((84, 474), "No account. No server that can read them.", font=body, fill=MUTED)
 
-    d.line([(84, 548), (1116, 548)], fill=(200, 218, 223), width=2)
+    d.line([(84, 548), (1116, 548)], fill=LINE, width=2)
     d.text((84, 572), "Developed by Sir Collins Tech-Agency", font=small, fill=FAINT)
     d.text((84 + d.textlength("Developed by Sir Collins Tech-Agency", font=small) + 14, 572),
            "· Released by OriginLabs", font=small, fill=FAINT)
