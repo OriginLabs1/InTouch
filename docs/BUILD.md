@@ -94,6 +94,12 @@ release; Android refuses to install an update with a lower or equal code over an
   and publishes a GitHub Release with checksums and the signing certificate.
 - `.github/workflows/pages.yml` — deploys `site/` to Cloudflare Pages on changes to `site/`.
 
+Cloudflare Pages rejects individual files above 25 MiB. The universal APK is ~29 MB because it
+carries the iroh native library for both arm64 and armv7, so the site does not host it: the stable
+`/downloads/InTouch-<version>.apk` path is a 302 in `site/_redirects` to the signed GitHub Release
+asset. The QR code and every published link stay on `intouch.cculture.net`, while the bytes come
+from GitHub. Keep the redirect in step with the version in `version.properties`.
+
 Repository secrets used by the release workflow:
 
 ```

@@ -18,14 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Attach the current APK to the site
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p site/downloads
-          gh release download --pattern "*.apk" --dir site/downloads --clobber || \
-            echo "No released APK yet; deploying the site without a binary."
-
       - name: Sanity check
         run: ./scripts/check-no-relay.sh
 
