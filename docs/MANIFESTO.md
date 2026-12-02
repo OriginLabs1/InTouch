@@ -12,8 +12,8 @@ Not to a platform, an advertiser, an algorithm, or to us. We build the line. We 
 
 ## 2. Privacy is the default, not a setting.
 
-No account, no phone number, no address-book upload, no analytics. Install it, name the device,
-and talk. A private mode you have to remember to enable is not privacy.
+No account, no phone number, no address-book upload, no analytics. Install it, choose a name and a
+phrase, and talk. A private mode you have to remember to enable is not privacy.
 
 ## 3. Say what is true.
 
@@ -42,8 +42,9 @@ Trust should survive verification, not require it to be suspended.
 
 ## 8. You can leave.
 
-Uninstalling removes the identity and history on the device. No dark patterns, no hostage data,
-no maze of confirmation screens. The exit is part of the design.
+Uninstalling removes the identity and history on the device. If you want to carry the same identity
+to another phone, you write down a recovery kit and keep it yourself — we never hold a copy. No
+dark patterns, no hostage data, no maze of confirmation screens. The exit is part of the design.
 
 ## 9. Two people are enough.
 
@@ -52,5 +53,5 @@ That is the whole ambition.
 
 ---
 
-**In practice:** read the [assurance](ASSURANCE.md), then check a release. If the software stops
-matching these words, the release is wrong — not the manifesto.
+**In practice:** read the [assurance](ASSURANCE.md), the [name system](NAME-SYSTEM.md), then check
+a release. If the software stops matching these words, the release is wrong — not the manifesto.

@@ -11,11 +11,11 @@
 <meta property="og:title" content="InTouch — a private line between two phones">
 <meta property="og:description" content="End-to-end encrypted messages between two Android phones, anywhere. No account. No server that can read them.">
 <meta property="og:url" content="https://intouch.cculture.net/">
-<meta property="og:image" content="https://intouch.cculture.net/assets/og.png?v=0.2.0c">
+<meta property="og:image" content="https://intouch.cculture.net/assets/og.png?v=0.3.0">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.svg?v=0.2.0c" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/favicon.svg?v=0.2.0c">
-<link rel="stylesheet" href="/styles.css?v=0.2.0c">
+<link rel="icon" href="/favicon.svg?v=0.3.0" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/favicon.svg?v=0.3.0">
+<link rel="stylesheet" href="/styles.css?v=0.3.0">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -50,7 +50,7 @@
   <section class="hero">
     <div class="wrap">
       <div>
-        <p class="eyebrow">InTouch v0.2.0 · native Android</p>
+        <p class="eyebrow">InTouch v0.3.0 · native Android</p>
         <h1>A private line<br>between <em>two phones.</em></h1>
         <p class="lead">
           Messages go straight from one Android device to another, wherever you are.
@@ -75,9 +75,9 @@
       </div>
 
       <aside class="qr-card" aria-label="QR code for the APK download">
-        <img src="/assets/download-qr.png?v=0.2.0c" width="480" height="480" alt="QR code linking to the InTouch APK download">
+        <img src="/assets/download-qr.png?v=0.3.0" width="480" height="480" alt="QR code linking to the InTouch APK download">
         <p><strong>Point your camera here</strong> to get InTouch on an Android phone.</p>
-        <span class="qr-url">intouch.cculture.net/downloads/InTouch-0.2.0.apk</span>
+        <span class="qr-url">intouch.cculture.net/downloads/InTouch-0.3.0.apk</span>
       </aside>
     </div>
   </section>
@@ -97,9 +97,9 @@
       <div class="section-head">
         <p class="kicker">How it works</p>
         <h2>Two phones, one encrypted line.</h2>
-        <p>Pairing is a code. Connectivity is peer-to-peer: a direct path when the network allows
-          it, NAT hole punching when it does not, and a content-blind relay as the last resort.
-          That is the whole design.</p>
+        <p>Before pairing you choose a display name, a handle and a local unlock phrase. Connectivity
+          is peer-to-peer: a direct path when the network allows it, NAT hole punching when it does
+          not, and a content-blind relay as the last resort.</p>
       </div>
 
       <div class="steps">
@@ -173,19 +173,24 @@
             <li><span class="k">Transport</span><span class="v">QUIC between iroh nodes, or a direct TCP socket on a LAN. The envelope is sealed inside either.</span></li>
             <li><span class="k">Identity</span><span class="v">P-256 ECDSA. The public key is the identity; the fingerprint is a SHA-256.</span></li>
             <li><span class="k">Verification</span><span class="v">A QR scan pins the key, and a 12-group safety number can be compared in person.</span></li>
-            <li><span class="k">At rest</span><span class="v">AES-256-GCM with a non-exportable Android Keystore key for names and message text.</span></li>
+            <li><span class="k">At rest</span><span class="v">AES-256-GCM with a non-exportable Android Keystore key for names, message text, the recovery phrase and the recovery blob.</span></li>
+            <li><span class="k">Local lock</span><span class="v">A phrase of your own words gates a cold start and “Lock now”; only a salted PBKDF2 verifier is stored.</span></li>
+            <li><span class="k">Recovery</span><span class="v">Twelve written words seal the same identity into a portable kit. There is no server-side reset.</span></li>
+            <li><span class="k">Handle</span><span class="v">@name is an owner-signed, mined claim with a lease and revocation, checked offline.</span></li>
           </ul>
         </div>
 
         <div class="panel note">
-          <h3>What v0.2 is not</h3>
+          <h3>What v0.3 is not</h3>
           <p>Saying this plainly is part of the design.</p>
           <ul class="spec">
             <li><span class="k">Not audited</span><span class="v">No independent review yet. Treat it as alpha software.</span></li>
             <li><span class="k">No ratchet</span><span class="v">Forward secrecy per session, but no Double Ratchet, MLS or post-compromise recovery.</span></li>
             <li><span class="k">No mailbox</span><span class="v">A relay does not hold messages. If the recipient is offline, the message waits on the sender’s phone.</span></li>
             <li><span class="k">Metadata is visible</span><span class="v">A relay can see that two node ids talk, when, and roughly how much. It cannot read the contents.</span></li>
-            <li><span class="k">One device</span><span class="v">No sync, no backup, no recovery. Lose the phone, lose the identity.</span></li>
+            <li><span class="k">Handles are local</span><span class="v">The signed name log is checked offline, but public name nodes are not operated, so @name is not globally unique yet.</span></li>
+            <li><span class="k">Paper recovery only</span><span class="v">Twelve words restore the key; contacts and messages are not in the kit. Lose the words and the phone, and the identity is gone.</span></li>
+            <li><span class="k">No live multi-device</span><span class="v">A kit moves one identity to another phone. It does not sync two phones; the restored phone starts empty.</span></li>
           </ul>
         </div>
       </div>
@@ -198,7 +203,7 @@
         <div>
           <p class="kicker">The assurance</p>
           <h2>Sealed on your device. No readable server. No account.</h2>
-          <p>Six promises we can check, and six limits we will not hide. Assurance is a boundary,
+          <p>Ten promises we can check, and seven limits we will not hide. Assurance is a boundary,
             not a slogan.</p>
         </div>
         <a class="btn btn-ghost" href="/manifesto">Read the manifesto</a>
@@ -210,7 +215,7 @@
     <div class="wrap">
       <div class="section-head">
         <p class="kicker">Get InTouch</p>
-        <h2>v0.2.0, signed and checksummed.</h2>
+        <h2>v0.3.0, signed and checksummed.</h2>
         <p>One signed APK, no store, no account. It is delivered from GitHub Releases through the
           stable link on this page. Verify the file before you install it — that is what the hash
           is for.</p>
@@ -219,20 +224,20 @@
       <div class="download-card">
         <div class="download-inner">
           <div class="download-main">
-            <h3>InTouch 0.2.0</h3>
+            <h3>InTouch 0.3.0</h3>
             <p class="download-meta">
               Universal APK · Android 8.0 (API 26) and newer · 29 MB · released 02 December 2026
             </p>
             <div class="file-row">
-              <code class="file">SHA-256 17ce2ce7712ecbc4bfbdb0a9f4348e77ce7ffd04c06585077ab9794643d505a5</code>
-              <button class="copy" type="button" data-copy="17ce2ce7712ecbc4bfbdb0a9f4348e77ce7ffd04c06585077ab9794643d505a5">Copy</button>
+              <code class="file">SHA-256 70270bc9e3368d2c4bc3db9282589ad80803648ebedb7a1abbaee25b6e24397d</code>
+              <button class="copy" type="button" data-copy="70270bc9e3368d2c4bc3db9282589ad80803648ebedb7a1abbaee25b6e24397d">Copy</button>
             </div>
             <div class="actions">
-              <a class="btn btn-primary" href="/downloads/InTouch-0.2.0.apk" download>
+              <a class="btn btn-primary" href="/downloads/InTouch-0.3.0.apk" download>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
                 Get InTouch
               </a>
-              <a class="btn btn-ghost" href="https://github.com/OriginLabs1/InTouch/releases/tag/v0.2.0">GitHub release</a>
+              <a class="btn btn-ghost" href="https://github.com/OriginLabs1/InTouch/releases/tag/v0.3.0">GitHub release</a>
             </div>
             <p class="fine-print">
               Signing certificate SHA-256: <span class="mono-break">8C:29:73:B5:D0:A0:C5:10:E1:1B:18:4A:3F:5C:0A:38:FB:79:7D:65:D0:09:04:FE:3B:4A:F9:06:B5:42:5A:0F</span>
@@ -281,6 +286,11 @@
           <p>What is stored on the device, what leaves it, and what the relay can see.</p>
           <span class="arrow">Read →</span>
         </a>
+        <a class="card" href="/docs#names">
+          <h3>Name system</h3>
+          <p>How a signed, mined @handle works — and why public name nodes are not operated yet.</p>
+          <span class="arrow">Read →</span>
+        </a>
       </div>
     </div>
   </section>
@@ -306,7 +316,7 @@
         </p>
       </div>
       <nav class="footer-links" aria-label="Footer">
-        <a href="#download">Get InTouch v0.2.0</a>
+        <a href="#download">Get InTouch v0.3.0</a>
         <a href="/manifesto">Manifesto &amp; assurance</a>
         <a href="/docs">Documentation</a>
         <a href="https://github.com/OriginLabs1/InTouch">Source code</a>
@@ -323,6 +333,6 @@
   </div>
 </footer>
 
-<script src="/app.js?v=0.2.0c" defer></script>
+<script src="/app.js?v=0.3.0" defer></script>
 </body>
 </html>

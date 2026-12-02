@@ -57,7 +57,7 @@ android {
 
     buildTypes {
         release {
-            // v0.2 keeps the release build unminified on purpose: predictable stack traces
+            // v0.3 keeps the release build unminified on purpose: predictable stack traces
             // and no R8/reflection surprises while the iroh transport is new. Shrinking is
             // tracked in the roadmap; the APK is bigger because of the native transport.
             isMinifyEnabled = false

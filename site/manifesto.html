@@ -9,12 +9,12 @@
 <link rel="canonical" href="https://intouch.cculture.net/manifesto">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Manifesto &amp; assurance — InTouch">
-<meta property="og:description" content="Nine beliefs and six checkable promises: sealed on your device, no readable server, no account, signed and published.">
+<meta property="og:description" content="Nine beliefs and nine checkable promises: sealed on your device, no readable server, no account, signed and published.">
 <meta property="og:url" content="https://intouch.cculture.net/manifesto">
-<meta property="og:image" content="https://intouch.cculture.net/assets/og.png?v=0.2.0c">
+<meta property="og:image" content="https://intouch.cculture.net/assets/og.png?v=0.3.0">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.svg?v=0.2.0c" type="image/svg+xml">
-<link rel="stylesheet" href="/styles.css?v=0.2.0c">
+<link rel="icon" href="/favicon.svg?v=0.3.0" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css?v=0.3.0">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -76,7 +76,7 @@
           <span class="p-no">02</span>
           <div>
             <h3>Privacy is the default, not a setting.</h3>
-            <p>No account, no phone number, no address-book upload, no analytics. Install it, name the device, and talk. A private mode you have to remember to enable is not privacy.</p>
+            <p>No account, no phone number, no address-book upload, no analytics. Install it, choose a name and a phrase, and talk. A private mode you have to remember to enable is not privacy.</p>
           </div>
         </li>
         <li>
@@ -118,7 +118,7 @@
           <span class="p-no">08</span>
           <div>
             <h3>You can leave.</h3>
-            <p>Uninstalling removes the identity and history on the device. No dark patterns, no hostage data, no maze of confirmation screens. The exit is part of the design.</p>
+            <p>Uninstalling removes the identity and history on the device. If you want the same identity on another phone, you write down a recovery kit and keep it yourself — we never hold a copy. No dark patterns, no hostage data, no maze of confirmation screens. The exit is part of the design.</p>
           </div>
         </li>
         <li class="principle-wide">
@@ -137,7 +137,7 @@
       <div class="section-head">
         <p class="kicker">The assurance</p>
         <h2>Assurance is a boundary, not a slogan.</h2>
-        <p>Six things we promise, six things we refuse to pretend. Every line can be checked
+        <p>Nine things we promise, eight things we refuse to pretend. Every line can be checked
           against the source and the signed release.</p>
       </div>
 
@@ -148,9 +148,12 @@
             <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>Sealed on your device.</strong> AES-256-GCM before anything touches the network; P-256 ECDH session keys, signed by both identity keys.</div></li>
             <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>No readable server.</strong> Discovery sees node ids and lookups; relays see timing and packet sizes. Neither receives message text, names or keys.</div></li>
             <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>No account, no phone number.</strong> A key pair made on the device, sealed at rest by a non-exportable Android Keystore key.</div></li>
+            <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>A local lock, not a password.</strong> A phrase of your own words gates a cold start. Only a salted PBKDF2 verifier is stored, never the identity key.</div></li>
+            <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>Recovery you hold.</strong> Twelve written words seal the identity into a portable kit. Restoring keeps the same key, so safety numbers do not change. There is no server reset.</div></li>
+            <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>A handle bound to a key.</strong> <code>@name</code> is a signed, mined claim with a sequence, lease and revocation, checked offline by every client.</div></li>
             <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>Nothing to mine.</strong> No analytics, no crash reporting, no ad SDK, no update pings, no third-party scripts or fonts in the app.</div></li>
             <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>Signed and published.</strong> Every release signed; SHA-256 and certificate published beside the download. Source under AGPL-3.0.</div></li>
-            <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>Delete means delete.</strong> Uninstalling removes the identity, contacts and history. Android backup is off. Uninstalling is account deletion.</div></li>
+            <li><span class="mark yes" aria-hidden="true">✓</span><div><strong>Delete means delete.</strong> Uninstalling removes the identity, contacts, handle log, recovery kit and history. Android backup is off. Uninstalling is account deletion.</div></li>
           </ul>
         </div>
 
@@ -161,8 +164,10 @@
             <li><span class="mark no" aria-hidden="true">×</span><div><strong>Metadata privacy.</strong> An observer can tell that two node ids talk, roughly when, and how much. Not what.</div></li>
             <li><span class="mark no" aria-hidden="true">×</span><div><strong>Availability.</strong> If both phones are offline, nothing holds the message. A relay forwards packets; it is not a mailbox.</div></li>
             <li><span class="mark no" aria-hidden="true">×</span><div><strong>Forward secrecy beyond a session.</strong> A fresh session ECDH construction — not a Double Ratchet, MLS, or post-compromise recovery.</div></li>
-            <li><span class="mark no" aria-hidden="true">×</span><div><strong>An audit.</strong> The protocol and code have not been independently reviewed. Treat v0.2 as alpha software.</div></li>
-            <li><span class="mark no" aria-hidden="true">×</span><div><strong>Recovery or multi-device.</strong> Lose the phone, lose the identity. No backup, sync or recovery by design.</div></li>
+            <li><span class="mark no" aria-hidden="true">×</span><div><strong>Global handle uniqueness.</strong> The rules are local and tested; public name nodes are not operated yet. <code>@name</code> is unique only among the records this device has seen.</div></li>
+            <li><span class="mark no" aria-hidden="true">×</span><div><strong>A forgotten kit.</strong> The written words are the only backup. If you lose them with the phone, nobody can restore the key.</div></li>
+            <li><span class="mark no" aria-hidden="true">×</span><div><strong>Concurrent devices.</strong> A recovery kit restores one identity on another phone. It does not sync two live phones.</div></li>
+            <li><span class="mark no" aria-hidden="true">×</span><div><strong>An audit.</strong> The protocol and code have not been independently reviewed. Treat v0.3 as alpha software.</div></li>
           </ul>
         </div>
       </div>
@@ -170,8 +175,8 @@
       <div class="verify">
         <h3>How to check it</h3>
         <ol>
-          <li><strong>Compare the hash.</strong> Run <code>sha256sum InTouch-0.2.0.apk</code> and compare it with the published SHA-256.</li>
-          <li><strong>Check the signer.</strong> Run <code>keytool -printcert -jarfile InTouch-0.2.0.apk</code> and compare the certificate with the one on the download page.</li>
+          <li><strong>Compare the hash.</strong> Run <code>sha256sum InTouch-0.3.0.apk</code> and compare it with the published SHA-256.</li>
+          <li><strong>Check the signer.</strong> Run <code>keytool -printcert -jarfile InTouch-0.3.0.apk</code> and compare the certificate with the one on the download page.</li>
           <li><strong>Read the long version.</strong> The <a href="/docs#threat">threat model</a> and <a href="/docs#protocol">protocol</a> are published, and the app builds from source.</li>
         </ol>
       </div>
@@ -206,7 +211,7 @@
         </p>
       </div>
       <nav class="footer-links" aria-label="Footer">
-        <a href="/#download">Get InTouch v0.2.0</a>
+        <a href="/#download">Get InTouch v0.3.0</a>
         <a href="/manifesto">Manifesto &amp; assurance</a>
         <a href="/docs">Documentation</a>
         <a href="https://github.com/OriginLabs1/InTouch">Source code</a>

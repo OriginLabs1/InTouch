@@ -3,13 +3,15 @@
 #   - no analytics, crash reporting or advertising SDK
 #   - no push provider that receives message contents
 #   - no HTTP client library in the app
-#   - no project-owned server directory
+#   - no project-owned server directory (the name log is local; no name node is shipped)
 #   - no PWA
 #   - only the expected Android permissions
 #   - no regression to the old "no infrastructure at all" claim
 #
 # Relays and UDP are allowed on purpose: they are part of iroh's documented
 # transport, and the docs explain that a relay sees ciphertext and metadata only.
+# Signed name records are allowed too: they are public claims verified on the
+# device, not a directory service.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -69,3 +71,4 @@ fi
 echo
 echo "OK: no analytics, no push provider, no HTTP client, no project-owned server, no PWA."
 echo "OK: relay fallback is provided only by iroh and documented as content-blind."
+echo "OK: the naming log is a local signed protocol; no name-node service is shipped."

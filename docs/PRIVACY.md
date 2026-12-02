@@ -1,11 +1,18 @@
 # Privacy, plainly
 
-This document describes what InTouch v0.2 stores, where it goes, and what the website does. It is
+This document describes what InTouch v0.3 stores, where it goes, and what the website does. It is
 written to be read by a normal person, not only by a lawyer.
 
 ## The short version
 
-- There is **no account**, no sign-up, no email, no phone number.
+- **No account**, no sign-up, no email, no phone number.
+- **A local unlock phrase**, chosen by you, gates the app on this phone. It is stored as a salted
+  verifier and is never sent anywhere.
+- **A written recovery kit** is the only backup. Twelve words seal your identity; without the
+  paper, a lost phone means a lost key.
+- **A signed handle** (`@name`) ties a word to your key with a lease and a revocation. The claim is
+  verified offline. Public name nodes are specified but not operated yet, so global uniqueness is
+  not claimed.
 - There is **no server that can read your messages**. The two phones use a public peer-to-peer
   transport (iroh) to find each other and to connect. A relay may forward encrypted packets when
   a direct connection is blocked, but it cannot read them and does not keep them.
@@ -13,8 +20,9 @@ written to be read by a normal person, not only by a lawyer.
   waits on your phone.
 - There is **no analytics**, no crash reporting, no advertising SDK, no third-party code that
   profiles you.
-- Your identity, contacts and messages stay in the app's private storage on your phone. Names
-  and message text are encrypted at rest with a key held by the Android Keystore.
+- Your identity, contacts, handle log and messages stay in the app's private storage on your
+  phone. Names, message text and the recovery phrase are encrypted at rest with a key held by the
+  Android Keystore.
 - The website is a set of static files. It sets no cookies and loads nothing from third parties.
 
 ## What “no readable server” means
@@ -38,6 +46,10 @@ is offline. That distinction is why an offline message waits on the sender's dev
 | Display name | app preferences | Yes, AES-256-GCM (Keystore key) |
 | Identity private key (PKCS#8) | app preferences | Yes, AES-256-GCM (Keystore key) |
 | iroh transport secret (32 bytes) | app preferences | Yes, AES-256-GCM (Keystore key) |
+| Recovery phrase (12 words) | app preferences | Yes, AES-256-GCM (Keystore key) |
+| Recovery blob (identity sealed under the phrase) | app preferences | Yes, AES-256-GCM (PBKDF2 key from the phrase) |
+| Unlock salt and verifier | app preferences | Verifier is PBKDF2-HMAC-SHA256; not the phrase or the key |
+| Handle claim (handle, owner key, node hint, sequence, timestamps, nonce, signature) | app preferences | No — public by design |
 | Identity public key | app preferences + database | No — it is public by design |
 | Contact names | SQLite | Yes |
 | Contact public keys, fingerprints | SQLite | No — public by design |
@@ -45,9 +57,11 @@ is offline. That distinction is why an offline message waits on the sender's dev
 | Message text | SQLite | Yes |
 | Message ids, timestamps, delivery state, read flag | SQLite | No |
 
-There is no log file of messages, no export and no share-history feature. The only data that
-leaves the app is what you type into a chat (sealed end to end), the pairing code you choose to
-share, and the transport metadata needed to reach the peer.
+There is no log file of messages and no share-history feature. The one deliberate export is the
+recovery kit you create yourself: a phrase and a blob containing the identity, the transport
+seed, the display name, the handle and the last sequence. Treat it like a spare key. The only
+other data that leaves the app is what you type into a chat (sealed end to end), the pairing code
+you choose to share, and the transport metadata needed to reach the peer.
 
 ## Android permissions and why
 
@@ -65,21 +79,29 @@ InTouch does **not** request location, contacts, storage, SMS, phone state, micr
 advertising ID.
 
 Notification previews are rendered by Android and can appear on the lock screen. If that matters
-to you, turn off notification previews in Android settings. InTouch itself stores message text
+to you, turn off notification previews in Android settings. A locked InTouch does not open its
+endpoint, so no new message arrives while the app is locked. InTouch itself stores message text
 encrypted.
+
+The recovery screen can copy the recovery **code** to the system clipboard. Clipboard contents
+are visible to other apps on many Android versions, and the code is the encrypted half of the
+kit. The twelve words are shown on screen but are not copied automatically. Do not keep the code
+and the words together in a notes app; paper is the intended medium.
 
 ## Backups
 
 `android:allowBackup="false"` is set, and the Android 12+ data-extraction rules exclude the
-app's files, databases and preferences from cloud backup and device-to-device transfer. In
-practice this means a lost or factory-reset phone loses the identity and history. That is the
-price of holding the keys on the device: there is nowhere else for them to live.
+app's files, databases and preferences from cloud backup and device-to-device transfer. There is
+no cloud copy of your identity or history. The written recovery kit is the only portable copy,
+and it is under your control: if you lose the phone and the paper, the identity is gone. That is
+the price of holding the keys on the device: nobody else has a copy to restore.
 
 ## Deletion
 
 - Removing a contact deletes that contact and its messages from the database.
 - "Delete my identity and all messages" deletes the database, the encrypted preferences, the
-  Keystore key and the stored transport secret, and stops the listener service.
+  handle log, the recovery kit, the lock verifier, the Keystore key and the stored transport
+  secret, and stops the listener service.
 - Uninstalling the app removes the app's data directory and the Keystore alias.
 - There is no remote wipe and no account to delete on a server, because neither exists.
 
@@ -120,6 +142,6 @@ private hotspot.
 
 ## Changes
 
-This document describes v0.2.0. If a later version changes any of the above, the change will be
+This document describes v0.3.0. If a later version changes any of the above, the change will be
 listed in the release notes before the release is published. The product constraint — no server
 that can read messages, no account, no analytics — is not expected to change.

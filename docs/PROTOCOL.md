@@ -20,7 +20,7 @@ Timeouts:
 | max frame | 1 MiB |
 | max message text | 32 KiB UTF-8 |
 
-### 1.1 Transports in v0.2
+### 1.1 Transports since v0.2
 
 | Path | Framing carrier | Notes |
 | --- | --- | --- |
@@ -227,6 +227,14 @@ number = 12 groups of five decimal digits, each from 31 bits of material modulo 
 Both sides compute the same value because the key order is canonical. It is a convenience for
 human comparison; it does not add cryptographic strength.
 
+### 8.1 Handles are a separate layer
+
+A user-chosen handle (`@sam`) is not part of the session handshake and does not affect message
+keys. It is an owner-signed claim stored in the [name system](NAME-SYSTEM.md): a handle, owner
+public key, sequence, lease, optional revocation, proof of work and signature. A peer's identity
+is still the P-256 key pinned at pairing; the handle is a label bound to that key, never a
+substitute for it. The local log is verified offline; public name nodes are not operated in v0.3.
+
 ## 9. Security properties and non-goals
 
 Provided:
@@ -241,7 +249,7 @@ Not provided:
 - Per-message ratcheting, post-compromise security, deniability analysis.
 - Metadata protection, traffic padding, or resistance to traffic analysis. A relay or discovery
   service can observe node ids, timing and packet sizes.
-- Offline delivery. There is no server-side mailbox in v0.2; an undelivered message waits on the
+- Offline delivery. There is no server-side mailbox in v0.3; an undelivered message waits on the
   sender's device.
 - Hiding the fact that a device is running InTouch (the mDNS service, TCP port and iroh endpoint
   are visible to the relevant networks).

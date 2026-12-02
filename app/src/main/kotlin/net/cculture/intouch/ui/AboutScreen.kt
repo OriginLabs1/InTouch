@@ -51,7 +51,7 @@ fun AboutScreen(controller: InTouchController) {
         FeatureLine("Verifiable", "Every release is signed and published with checksums. The source is AGPL-3.0.")
 
         Spacer(Modifier.height(18.dp))
-        Text("The honest limits of v0.2", style = MaterialTheme.typography.titleMedium)
+        Text("The honest limits of v0.3", style = MaterialTheme.typography.titleMedium)
         FeatureLine(
             "Listening, not storing",
             "A foreground service keeps the endpoint open while the app is backgrounded, so messages " +
@@ -60,7 +60,21 @@ fun AboutScreen(controller: InTouchController) {
         )
         FeatureLine("Alpha protocol", "The handshake is a documented, simple ECDH construction — not a Double Ratchet, and not audited.")
         FeatureLine("Metadata is visible", "A relay can tell that two node ids are talking, roughly when and how much. It cannot read the contents.")
-        FeatureLine("No multi-device", "One identity per install. No sync, no backups, no recovery. That is a trade, not an oversight.")
+        FeatureLine(
+            "Paper recovery",
+            "Twelve written words restore the same key on another phone. There is no server-side reset, " +
+                "and contacts or message history are not in the kit.",
+        )
+        FeatureLine(
+            "Handles are local",
+            "A signed @name is bound to your key, but public name nodes are not operated yet, so it is " +
+                "unique only among the records this device has seen.",
+        )
+        FeatureLine(
+            "No live multi-device",
+            "A recovery kit moves one identity to another phone. It does not sync two live phones, and " +
+                "the restored phone starts with an empty history.",
+        )
 
         Spacer(Modifier.height(20.dp))
         Card {

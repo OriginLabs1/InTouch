@@ -8,12 +8,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import net.cculture.intouch.core.Crypto
 import net.cculture.intouch.core.DisplayName
 import net.cculture.intouch.core.Envelope
+import net.cculture.intouch.core.Handle
 import net.cculture.intouch.core.Identity
+import net.cculture.intouch.core.NameProtocol
 import net.cculture.intouch.core.PairingInfo
+import net.cculture.intouch.core.Passphrase
 import net.cculture.intouch.core.Protocol
 import net.cculture.intouch.core.PublicIdentity
+import net.cculture.intouch.core.Recovery
+import net.cculture.intouch.core.RecoveryKit
 import net.cculture.intouch.core.SafetyNumber
 import net.cculture.intouch.core.WireMessage
 import net.cculture.intouch.data.ChatSummary
@@ -22,8 +29,10 @@ import net.cculture.intouch.data.DiscoveredPeer
 import net.cculture.intouch.data.IdentityStore
 import net.cculture.intouch.data.IntouchDatabase
 import net.cculture.intouch.data.MessageRecord
+import net.cculture.intouch.data.NameRegistry
 import net.cculture.intouch.data.NetStatus
 import net.cculture.intouch.data.PeerRecord
+import net.cculture.intouch.data.SecurityStore
 import net.cculture.intouch.data.Vault
 import net.cculture.intouch.net.IrohTransport
 import net.cculture.intouch.net.LanDiscovery
@@ -36,6 +45,9 @@ import net.cculture.intouch.net.SessionManager
 sealed interface Route {
     data object Loading : Route
     data object Onboarding : Route
+    data object Lock : Route
+    data object Recovery : Route
+    data object Backup : Route
     data object Chats : Route
     data class Chat(val peerId: String) : Route
     data object Nearby : Route
@@ -60,6 +72,8 @@ class InTouchController(private val context: Context) {
     private val vault = Vault()
     private val db = IntouchDatabase(context, vault)
     private val identityStore = IdentityStore(context, vault)
+    private val security = SecurityStore(context, vault)
+    private val names = NameRegistry(context)
 
     private val iroh: IrohTransport = IrohTransport(scope) { link: PeerLink -> sessions.accept(link) }
 
@@ -102,8 +116,19 @@ class InTouchController(private val context: Context) {
         private set
     var notice by mutableStateOf<String?>(null)
     var nameDraft by mutableStateOf("")
+    var handleDraft by mutableStateOf("")
     var manualAddress by mutableStateOf("")
     var busy by mutableStateOf(false)
+
+    /** True on a cold start with a lock configured, and after "Lock now". */
+    var locked by mutableStateOf(false)
+        private set
+    var myHandle by mutableStateOf<String?>(null)
+        private set
+
+    /** A freshly created kit, shown once so the user can write it down. */
+    var pendingKit by mutableStateOf<RecoveryKit?>(null)
+        private set
 
     private val backStack = ArrayDeque<Route>()
     private var started = false
@@ -120,6 +145,18 @@ class InTouchController(private val context: Context) {
     fun start() {
         if (started) return
         started = true
+        myHandle = security.handle()
+        if (!identityStore.exists()) {
+            route = Route.Onboarding
+            return
+        }
+        // A lock gates the identity itself: no endpoint, no database reads and no
+        // messages until the phrase is entered. It is not a second copy of the key.
+        if (security.lockEnabled()) {
+            locked = true
+            route = Route.Lock
+            return
+        }
         val existing = identityStore.load()
         if (existing == null) {
             route = Route.Onboarding
@@ -129,6 +166,7 @@ class InTouchController(private val context: Context) {
     }
 
     fun resume() {
+        if (locked) return
         if (identity == null) return
         if (status.listening) return
         openNetwork()
@@ -148,20 +186,338 @@ class InTouchController(private val context: Context) {
 
     // ---------------------------------------------------------------- identity
 
-    fun createIdentity(): Boolean {
+    fun createIdentity(passphrase: String): Boolean {
         val name = nameDraft.ifBlank { "Unnamed" }
         if (!DisplayName.isValid(nameDraft.ifBlank { " " })) {
             notice = "Pick a name of 1–32 characters."
             return false
         }
+        val handle = Handle.normalize(handleDraft)
+        if (handle == null) {
+            notice = "Handles are 3–24 lowercase letters, digits, dots or single dashes."
+            return false
+        }
+        if (Handle.isReserved(handle)) {
+            notice = "@$handle is kept for the service. Choose another."
+            return false
+        }
+        if (!Passphrase.isAcceptable(passphrase)) {
+            notice = "Use at least three words you can remember."
+            return false
+        }
+        if (busy) return false
         busy = true
-        val created = Identity.create(name)
-        identityStore.save(created)
-        busy = false
-        adopt(created)
-        openNetwork()
-        notice = "Your identity lives on this device only."
+        notice = null
+        scope.launch {
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching {
+                    val created = Identity.create(name)
+                    identityStore.save(created)
+                    security.setHandle(handle)
+                    security.setLock(passphrase)
+                    val secret = identityStore.irohSecret()
+                    val claim = NameProtocol.create(created, handle, null, 0, System.currentTimeMillis())
+                    val published = names.publish(claim)
+                    val kit = Recovery.create(created, secret, handle, claim.claim.seq)
+                    security.setRecoveryKit(kit)
+                    Triple(created, kit, published)
+                }
+            }
+            busy = false
+            outcome.onSuccess { (created, kit, published) ->
+                myHandle = handle
+                pendingKit = kit
+                adopt(created)
+                openNetwork()
+                InTouchService.start(context)
+                route = Route.Backup
+                notice = if (published) {
+                    "@$handle is bound to this device's key."
+                } else {
+                    "Identity created, but the handle could not be written to the local log."
+                }
+            }.onFailure {
+                notice = "Could not create the identity: ${it.message ?: "unknown error"}"
+            }
+        }
         return true
+    }
+
+    /**
+     * Unlock after a cold start or "Lock now".
+     *
+     * This checks the local phrase, then loads the identity from the Keystore. The
+     * phrase never becomes the identity key; it only decides who may open this app.
+     */
+    fun unlock(passphrase: String) {
+        if (busy) return
+        busy = true
+        notice = null
+        scope.launch {
+            val ok = withContext(Dispatchers.Default) { security.unlock(passphrase) }
+            if (!ok) {
+                busy = false
+                notice = "That phrase does not match this device."
+                return@launch
+            }
+            val existing = withContext(Dispatchers.Default) { identityStore.load() }
+            busy = false
+            if (existing == null) {
+                route = Route.Onboarding
+                notice = "No identity was found on this device."
+                return@launch
+            }
+            locked = false
+            myHandle = security.handle()
+            adopt(existing)
+            openNetwork()
+            InTouchService.start(context)
+        }
+    }
+
+    /** Close the session and gate the app behind the local phrase again. */
+    fun lock() {
+        if (!security.lockEnabled()) {
+            notice = "Set an unlock phrase first."
+            return
+        }
+        pause()
+        identity = null
+        locked = true
+        myTicket = null
+        chats = emptyList()
+        messages = emptyList()
+        activePeer = null
+        nearby = emptyList()
+        online = emptySet()
+        pendingKit = null
+        backStack.clear()
+        route = Route.Lock
+        notice = null
+    }
+
+    fun changePassphrase(currentPhrase: String, newPhrase: String) {
+        if (!Passphrase.isAcceptable(newPhrase)) {
+            notice = "Use at least three words you can remember."
+            return
+        }
+        if (busy) return
+        busy = true
+        scope.launch {
+            val changed = withContext(Dispatchers.Default) {
+                if (!security.unlock(currentPhrase)) {
+                    false
+                } else {
+                    security.setLock(newPhrase)
+                    true
+                }
+            }
+            busy = false
+            notice = if (changed) "Unlock phrase changed." else "That phrase does not match this device."
+        }
+    }
+
+    /** Add a lock and a recovery kit to an identity created before v0.3. */
+    fun enableSecurity(passphrase: String) {
+        val current = identity ?: return
+        if (!Passphrase.isAcceptable(passphrase)) {
+            notice = "Use at least three words you can remember."
+            return
+        }
+        if (busy) return
+        busy = true
+        scope.launch {
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching {
+                    security.setLock(passphrase)
+                    val previous = security.recoveryKit()
+                    val kit = Recovery.create(
+                        identity = current,
+                        irohSecret = identityStore.irohSecret(),
+                        handle = myHandle,
+                        seq = currentSeq(current),
+                        phrase = previous?.phrase,
+                    )
+                    security.setRecoveryKit(kit)
+                    kit
+                }
+            }
+            busy = false
+            outcome.onSuccess { kit ->
+                pendingKit = kit
+                route = Route.Backup
+            }.onFailure {
+                notice = "Could not enable the lock: ${it.message ?: "unknown error"}"
+            }
+        }
+    }
+
+    fun recoveryKit(): RecoveryKit? = security.recoveryKit()
+
+    val lockConfigured: Boolean get() = security.lockEnabled()
+
+    val hasRecovery: Boolean get() = security.hasRecovery()
+
+    fun finishBackup() {
+        pendingKit = null
+        route = Route.Chats
+        backStack.clear()
+        refreshChats()
+    }
+
+    /**
+     * Claim or change this device's handle.
+     *
+     * The claim is signed by the identity key and mined, then checked against the
+     * local log. A changed handle revokes the old one with a higher sequence so no
+     * stale copy can keep pointing at this key.
+     */
+    fun claimHandle(raw: String): Boolean {
+        val current = identity ?: return false
+        val handle = Handle.normalize(raw)
+        if (handle == null) {
+            notice = "Handles are 3–24 lowercase letters, digits, dots or single dashes."
+            return false
+        }
+        if (Handle.isReserved(handle)) {
+            notice = "@$handle is kept for the service. Choose another."
+            return false
+        }
+        if (handle == myHandle) {
+            notice = "@$handle is already yours."
+            return true
+        }
+        val owner = Crypto.b64(current.publicBytes)
+        if (names.status(handle, owner) == NameRegistry.Status.TAKEN) {
+            notice = "@$handle is already bound to another key on this device."
+            return false
+        }
+        if (busy) return false
+        busy = true
+        notice = null
+        scope.launch {
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching {
+                    val now = System.currentTimeMillis()
+                    val claim = NameProtocol.create(current, handle, null, names.nextSequence(owner), now)
+                    if (!names.publish(claim)) error("@$handle could not be claimed.")
+                    val previous = myHandle
+                    if (previous != null && previous != handle) {
+                        names.publish(
+                            NameProtocol.create(
+                                identity = current,
+                                handle = previous,
+                                node = null,
+                                seq = names.nextSequence(owner),
+                                now = now,
+                                revoked = true,
+                            ),
+                        )
+                    }
+                    security.setHandle(handle)
+                    val kit = Recovery.create(
+                        identity = current,
+                        irohSecret = identityStore.irohSecret(),
+                        handle = handle,
+                        seq = claim.claim.seq,
+                        phrase = security.recoveryKit()?.phrase,
+                    )
+                    security.setRecoveryKit(kit)
+                    Triple(handle, claim.claim.seq, kit)
+                }
+            }
+            busy = false
+            outcome.onSuccess { (claimed, _, kit) ->
+                myHandle = claimed
+                pendingKit = kit
+                route = Route.Backup
+                notice = "@$claimed is bound to this device's key."
+            }.onFailure {
+                notice = it.message ?: "Could not claim that handle."
+            }
+        }
+        return true
+    }
+
+    /**
+     * Restore an identity from a recovery kit and republish its handle under a
+     * higher sequence, so the new device supersedes the old claim instead of
+     * racing it.
+     */
+    fun restoreIdentity(code: String, newPassphrase: String): Boolean {
+        val kit = RecoveryKit.parse(code)
+        if (kit == null) {
+            notice = "That is not a complete InTouch recovery code."
+            return false
+        }
+        if (!Passphrase.isAcceptable(newPassphrase)) {
+            notice = "Choose an unlock phrase of at least three words."
+            return false
+        }
+        if (busy) return false
+        busy = true
+        notice = null
+        if (identity != null) pause()
+        scope.launch {
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching {
+                    val restored = Recovery.restore(kit) ?: error("That phrase does not open this kit.")
+                    identityStore.save(restored.identity, restored.irohSecret)
+                    security.setHandle(restored.handle)
+                    security.setLock(newPassphrase)
+                    db.clearAll()
+                    names.clear()
+                    val claim = restored.handle?.let {
+                        NameProtocol.create(
+                            identity = restored.identity,
+                            handle = it,
+                            node = null,
+                            seq = restored.seq + 1,
+                            now = System.currentTimeMillis(),
+                        )
+                    }
+                    val published = claim != null && names.publish(claim)
+                    val seq = claim?.claim?.seq ?: restored.seq
+                    val refreshed = Recovery.create(
+                        identity = restored.identity,
+                        irohSecret = restored.irohSecret,
+                        handle = restored.handle,
+                        seq = seq,
+                        phrase = kit.phrase,
+                    )
+                    security.setRecoveryKit(refreshed)
+                    Triple(restored.identity, restored.handle, published)
+                }
+            }
+            busy = false
+            outcome.onSuccess { (restored, handle, published) ->
+                locked = false
+                myHandle = handle
+                adopt(restored)
+                openNetwork()
+                InTouchService.start(context)
+                notice = when {
+                    handle == null -> "Identity restored. Choose a handle in Settings."
+                    published -> "Identity restored and @$handle re-published."
+                    else -> "Identity restored. The handle could not be re-published."
+                }
+            }.onFailure {
+                notice = "Could not restore: ${it.message ?: "invalid kit"}"
+                if (identity != null) {
+                    locked = false
+                    openNetwork()
+                    InTouchService.start(context)
+                }
+            }
+        }
+        return true
+    }
+
+    private fun currentSeq(current: Identity): Long {
+        val owner = Crypto.b64(current.publicBytes)
+        val resolved = myHandle?.let { names.resolve(it) }?.takeIf { it.claim.owner == owner }
+        if (resolved != null) return resolved.claim.seq
+        return names.all().filter { it.claim.owner == owner }.maxOfOrNull { it.claim.seq } ?: 0L
     }
 
     fun rename(newName: String): Boolean {
@@ -246,6 +602,10 @@ class InTouchController(private val context: Context) {
     }
 
     fun back(): Boolean {
+        if (route is Route.Backup && pendingKit != null) {
+            notice = "Write down the recovery kit before you continue."
+            return true
+        }
         val previous = backStack.removeLastOrNull() ?: return false
         route = previous
         if (previous is Route.Chat) openChat(previous.peerId) else {
@@ -559,7 +919,12 @@ class InTouchController(private val context: Context) {
         Notifications.clearMessages(context)
         db.clearAll()
         identityStore.clear()
+        security.clear()
+        names.clear()
         identity = null
+        locked = false
+        myHandle = null
+        pendingKit = null
         status = NetStatus()
         online = emptySet()
         nearby = emptyList()

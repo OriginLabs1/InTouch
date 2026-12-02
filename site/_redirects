@@ -6,3 +6,4 @@
 # iroh native libraries for both ABIs. The signed artifact lives on GitHub
 # Releases; this stable path keeps the QR code and links permanent.
 /downloads/InTouch-0.2.0.apk  https://github.com/OriginLabs1/InTouch/releases/download/v0.2.0/InTouch-0.2.0.apk  302
+/downloads/InTouch-0.3.0.apk  https://github.com/OriginLabs1/InTouch/releases/download/v0.3.0/InTouch-0.3.0.apk  302

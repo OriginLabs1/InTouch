@@ -67,7 +67,7 @@ export INTOUCH_KEY_ALIAS=intouch-release
 export INTOUCH_KEY_PASSWORD=...
 
 ./scripts/build-release.sh
-# dist/InTouch-0.2.0.apk
+# dist/InTouch-<version>.apk
 # dist/SHA256SUMS
 # dist/signature.txt
 ```
@@ -80,8 +80,8 @@ assembly, and then verifies the APK signature with `apksigner`.
 `version.properties` is the single source of truth:
 
 ```properties
-versionName=0.2.0
-versionCode=2
+versionName=0.3.0
+versionCode=3
 ```
 
 Both the app and the website download link use these values. Bump `versionCode` for every
@@ -119,8 +119,8 @@ CLOUDFLARE_ACCOUNT_ID
 ## Verifying a published APK
 
 ```bash
-sha256sum InTouch-0.2.0.apk        # compare with SHA256SUMS
-keytool -printcert -jarfile InTouch-0.2.0.apk
+sha256sum InTouch-0.3.0.apk        # compare with SHA256SUMS
+keytool -printcert -jarfile InTouch-0.3.0.apk
 ```
 
 The certificate SHA-256 on the download page must match. If an update has a different

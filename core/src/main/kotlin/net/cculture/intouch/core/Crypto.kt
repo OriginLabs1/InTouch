@@ -17,7 +17,9 @@ import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.Mac
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
@@ -160,11 +162,45 @@ object Crypto {
         return buffer.toByteArray()
     }
 
+    /** Inverse of [canonical]. Returns null on any malformed length or trailing bytes. */
+    fun uncanonical(bytes: ByteArray): List<ByteArray>? {
+        val input = java.io.DataInputStream(java.io.ByteArrayInputStream(bytes))
+        val parts = ArrayList<ByteArray>()
+        return try {
+            while (input.available() > 0) {
+                val length = input.readInt()
+                if (length < 0 || length > input.available()) return null
+                val part = ByteArray(length)
+                input.readFully(part)
+                parts.add(part)
+            }
+            parts
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun constantTimeEquals(a: ByteArray, b: ByteArray): Boolean {
         if (a.size != b.size) return false
         var diff = 0
         for (i in a.indices) diff = diff or (a[i].toInt() xor b[i].toInt())
         return diff == 0
+    }
+
+    /**
+     * PBKDF2-HMAC-SHA256, used only to turn a memorable recovery phrase into an
+     * encryption key. The phrase is generated with 96 bits of entropy, so the KDF
+     * is defence in depth rather than the only source of strength.
+     */
+    fun pbkdf2(passphrase: String, salt: ByteArray, iterations: Int, length: Int): ByteArray {
+        require(iterations > 0) { "iterations must be positive" }
+        require(length in 16..64) { "invalid derived key length" }
+        val spec = PBEKeySpec(passphrase.toCharArray(), salt, iterations, length * 8)
+        return try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
     }
 
     private fun hmac(key: ByteArray, data: ByteArray): ByteArray {

@@ -10,11 +10,14 @@ core/   pure Kotlin/JVM
   Frames.kt        4-byte length + 1-byte type framing, bounded
   Envelope.kt      per-message AES-GCM seal/open, message model, replay-safe ids
   Pairing.kt       intouch://pair and https://…/join URI build/parse (untrusted input)
+  NameSystem.kt    handle rules, signed claims, proof of work, first-write-wins/leases
+  Recovery.kt      12-word recovery kit, PBKDF2 seal/open, local unlock verifier
   SafetyNumber.kt  12-group human comparison
   Protocol.kt      version, limits, timeouts, frame types
 
 app/    Android
-  data/  Vault (Keystore), IdentityStore, IntouchDatabase (SQLite), models
+  data/  Vault (Keystore), IdentityStore, SecurityStore (lock/recovery),
+         NameRegistry (local signed log), IntouchDatabase (SQLite), models
   net/   LocalAddress, LanDiscovery (NsdManager), PeerServer, PeerLink,
          IrohTransport, PeerSession, SessionManager
   ui/    theme, components, screens, one controller
@@ -59,6 +62,8 @@ keep it InTouch rather than a copy:
 InTouchApp (Application)
   └── InTouchController (process-wide Compose state + Main coroutines)
         ├── IdentityStore ── Vault (AndroidKeyStore)
+        ├── SecurityStore (handle, lock verifier, sealed recovery kit)
+        ├── NameRegistry (local signed name log, verified offline)
         ├── IntouchDatabase (SQLiteOpenHelper, encrypted text columns)
         ├── PeerServer (ServerSocket on an ephemeral port)
         ├── LanDiscovery (NsdManager register + discover, WifiManager multicast lock)
@@ -110,7 +115,7 @@ last_ticket TEXT`); it never drops messages.
 
 ## Size and dependencies
 
-v0.2 uses Compose, coroutines, kotlinx-serialization, ZXing for QR generation/scanning, and
+v0.3 uses Compose, coroutines, kotlinx-serialization, ZXing for QR generation/scanning, and
 iroh for the global transport (plus JNA, which iroh’s Android bindings use to reach the Rust
 core). There is no HTTP client, no image loader, no DI, no navigation library and no analytics.
 The native libraries add roughly 21 MB for the two shipped phone ABIs. The release build is

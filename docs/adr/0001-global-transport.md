@@ -41,7 +41,7 @@ existing LAN TCP path.
   notification, so messages can arrive with the screen off. This is listening, not storing.
 - **Offline delivery:** not part of this decision. A sender’s message waits on the sender’s
   device and is retried when a session opens. Blind ciphertext replicas are a later, separate
-  design (v0.3), and must be described as infrastructure if they ship.
+  design, and must be described as infrastructure if they ship.
 
 ## Alternatives considered
 

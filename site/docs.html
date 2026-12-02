@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Documentation — InTouch</title>
-<meta name="description" content="How InTouch works: pairing, iroh transport, hole punching, encrypted relay fallback, the protocol, threat model, privacy notes and build instructions.">
+<meta name="description" content="How InTouch works: pairing, iroh transport, a local lock and recovery kit, signed handles, the protocol, threat model, privacy notes and build instructions.">
 <meta name="theme-color" content="#07070b">
 <link rel="canonical" href="https://intouch.cculture.net/docs">
-<link rel="icon" href="/favicon.svg?v=0.2.0c" type="image/svg+xml">
-<link rel="stylesheet" href="/styles.css?v=0.2.0c">
+<link rel="icon" href="/favicon.svg?v=0.3.0" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css?v=0.3.0">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -38,7 +38,7 @@
 <main id="main">
   <div class="doc-hero">
     <div class="wrap">
-      <p class="eyebrow">Documentation · v0.2.0</p>
+      <p class="eyebrow">Documentation · v0.3.0</p>
       <h1>Everything the app does, written down.</h1>
       <p class="lead">
         InTouch is small enough to describe completely. This page is the description: the pairing
@@ -55,6 +55,8 @@
       <h2>Contents</h2>
       <a href="#how">How it works</a>
       <a href="#transport">Transport &amp; relay</a>
+      <a href="#names">Name system</a>
+      <a href="#recovery">Lock &amp; recovery</a>
       <a href="#protocol">Protocol v1</a>
       <a href="#threat">Threat model</a>
       <a href="#privacy">Privacy</a>
@@ -69,11 +71,14 @@
         <p>InTouch is one Android app with no companion service. It has four jobs: hold an identity,
           find the other phone, connect to it, and move sealed messages across the connection.</p>
 
-        <h3>1. Identity</h3>
+        <h3>1. Identity, a handle and a local lock</h3>
         <p>The first time you open InTouch it generates a P-256 key pair on the device. The public key
-          <em>is</em> your identity. Its SHA-256 fingerprint becomes your handle and your safety-number
-          material. The private key is sealed with a non-exportable Android Keystore key and never
-          leaves the phone through any code path in the app.</p>
+          <em>is</em> your identity; its SHA-256 fingerprint is the safety-number material. The private
+          key is sealed with a non-exportable Android Keystore key and never leaves the phone through
+          any code path in the app.</p>
+        <p>In v0.3 you also choose a display name, a handle (<code>@name</code>) and an unlock phrase.
+          The handle is a separate signed claim, described below. The unlock phrase gates a cold start
+          and “Lock now”; it is stored only as a salted PBKDF2 verifier. It is not the identity key.</p>
 
         <h3>2. Pairing</h3>
         <p>“My code” shows a QR containing your public key, your display name and an iroh
@@ -151,6 +156,73 @@
           option is on the roadmap; the content guarantee does not depend on who runs it.</p>
       </section>
 
+      <section id="names">
+        <h2>Name system</h2>
+        <p>A handle is a word another person can type. InTouch binds it to an identity key with a
+          signed claim, not with a row in a company database. The rules are small enough to check
+          offline, and the same record resolves the same way on every device that has seen it.</p>
+
+        <h3>What a claim contains</h3>
+        <p><code>NameClaim(handle, owner, node?, seq, issuedAt, expiresAt, revoked)</code>, signed by
+          the P-256 identity key and mined with hashcash-style proof of work. The wire record adds the
+          nonce, difficulty and signature. A claim is public by design: it contains a handle, a public
+          key, a routing hint, a sequence, timestamps and a signature, never a private key or a message.</p>
+
+        <h3>The rules</h3>
+        <ol>
+          <li>Verify the handle, the key, the signature, the lease and the proof of work before storing anything.</li>
+          <li>For each owner, the highest sequence is the current state. An older record cannot roll it back.</li>
+          <li>First write wins: the earliest valid claim for a handle keeps it. Equal timestamps use the lower owner key as a deterministic tie-break.</li>
+          <li>A live lease is exclusive. Another owner can take the word only after it expires or the owner signs a revocation.</li>
+          <li>Changing a handle publishes a new claim and a higher-sequence revocation for the old word. Restoring a kit publishes <code>seq + 1</code>.</li>
+        </ol>
+
+        <h3>Proof of work is a cost, not consensus</h3>
+        <p>The default difficulty is 16 leading zero bits (about 65,536 SHA-256 attempts). It makes a
+          single registration quick and thousands of registrations expensive. It is not a Sybil
+          defence: a funded attacker with many keys can still mine many claims.</p>
+
+        <div class="callout">
+          <p><strong>Not globally unique yet.</strong> The protocol and the offline rules are
+          implemented and tested, but the project does not operate public name nodes. A clean install
+          starts with an empty log. A handle is cryptographically bound to one key and unique among
+          the records this device has seen, not across every InTouch install on Earth. The UI does
+          not claim otherwise. The full design, including quorum reads and a transparency digest for
+          a future deployment, is in <a href="https://github.com/OriginLabs1/InTouch/blob/main/docs/NAME-SYSTEM.md">NAME-SYSTEM.md</a>.</p>
+        </div>
+      </section>
+
+      <section id="recovery">
+        <h2>Lock &amp; recovery</h2>
+        <p>The local lock and the recovery kit solve different problems. The lock decides who may
+          open the app on this phone. The kit is the only way to carry the same identity to another
+          phone. Neither is a server account, and neither can be reset by the project.</p>
+
+        <h3>The unlock phrase</h3>
+        <p>Choose a few ordinary words. InTouch stores a salted PBKDF2-HMAC-SHA256 verifier, never the
+          phrase and never the identity key. On a cold start, or after “Lock now”, the identity is not
+          loaded and the endpoint is closed until the phrase is entered. The lock is a UI and process
+          gate, not a hardware boundary against a rooted device.</p>
+
+        <h3>The written kit</h3>
+        <p>Twelve words from a 256-word list (96 bits of entropy) derive an AES-256-GCM key. That key
+          seals the identity private key, the iroh transport seed, the display name, the handle and the
+          last sequence into a portable blob. The words and the code together are the kit. The kit does
+          <em>not</em> contain contacts or messages.</p>
+        <p>Restoring on a new phone recreates the same P-256 key, so a pinned safety number does not
+          change. It clears the new phone's local name log, contacts and message database, then publishes
+          the handle with a higher sequence. The old phone keeps its own copy until it is deleted there.
+          Two phones restored from the same kit are the same identity, not a synced account.</p>
+
+        <h3>What can go wrong</h3>
+        <ul>
+          <li><strong>Lose the kit and the phone:</strong> nobody can restore the identity. There is no reset link.</li>
+          <li><strong>Photograph the kit:</strong> anyone with the words and the code can speak as you.</li>
+          <li><strong>Forget the unlock phrase but still have the kit:</strong> restore the identity on this or another phone; local contacts and messages are cleared.</li>
+          <li><strong>Rooted device or malware:</strong> the lock does not make the Keystore key unavailable to a process running as the app.</li>
+        </ul>
+      </section>
+
       <section id="protocol">
         <h2>Protocol v1</h2>
         <p>The in-band protocol is documented so that it can be attacked, reviewed and replaced. It is
@@ -220,8 +292,10 @@
             node key is separate and is not trusted on its own.</li>
           <li><strong>Relay and discovery operators reading content</strong>: they see ciphertext and
             metadata only. There is no message store to hand over.</li>
-          <li><strong>Casual device inspection</strong>: message text and names are encrypted at rest with
-            a Keystore key. A copied database file is not readable on another device.</li>
+          <li><strong>Casual device inspection</strong>: message text, names and the recovery phrase are
+            encrypted at rest with a Keystore key. A copied database file is not readable on another device.</li>
+          <li><strong>A lost phone seen by a casual viewer</strong>: a cold start stops at the local lock,
+            and the endpoint is not opened until the phrase is entered.</li>
           <li><strong>Replay and tampering on the wire</strong>: every frame is authenticated, and repeated
             message ids are dropped.</li>
         </ul>
@@ -229,7 +303,8 @@
         <h3>It does not protect against</h3>
         <ul>
           <li><strong>A compromised phone.</strong> Malware with your unlocked app’s privileges can read
-            messages as they are displayed. Keystore protects files at rest, not a live screen.</li>
+            messages as they are displayed. Keystore protects files at rest, not a live screen; the local
+            lock is not a hardware boundary.</li>
           <li><strong>A person who substitutes a code or link before you open it.</strong> Compare the safety
             number over a channel you already trust, or scan from their screen rather than a screenshot
             or a forwarded link.</li>
@@ -241,8 +316,13 @@
           <li><strong>Future compromise of long-term keys.</strong> Session keys are fresh, but there is no
             ratchet, so a stolen identity key lets someone impersonate you to peers who have not pinned
             a newer key.</li>
-          <li><strong>An offline recipient.</strong> There is no server-side mailbox in v0.2. Delivery waits
+          <li><strong>An offline recipient.</strong> There is no server-side mailbox in v0.3. Delivery waits
             for the recipient’s device to be reachable.</li>
+          <li><strong>Global handle uniqueness.</strong> The signed rules are local and tested, but public
+            name nodes are not operated, so another person can claim the same word on a device that has
+            not seen your record.</li>
+          <li><strong>A lost recovery kit.</strong> There is no server-side reset and no project-held copy of
+            your key.</li>
         </ul>
 
         <h3>Trust boundaries</h3>
@@ -250,9 +330,10 @@
           <thead><tr><th>Boundary</th><th>What crosses it</th></tr></thead>
           <tbody>
             <tr><td>UI ↔ controller</td><td>Plain text in memory while a screen is open.</td></tr>
-            <tr><td>Controller ↔ disk</td><td>Names and message text sealed with a Keystore key; keys and metadata in app-private storage.</td></tr>
+            <tr><td>Controller ↔ disk</td><td>Names, message text, the recovery phrase and the recovery blob sealed with a Keystore key; public claims and metadata in app-private storage.</td></tr>
+            <tr><td>Lock ↔ identity</td><td>A salted PBKDF2 verifier gates a cold start; it does not re-encrypt the identity key or make the Keystore unavailable.</td></tr>
             <tr><td>Phone ↔ phone</td><td>Framed, encrypted messages and handshake material. Nothing else.</td></tr>
-            <tr><td>App ↔ transport infrastructure</td><td>QUIC ciphertext, node ids and addresses. No plaintext, no contact list, no account.</td></tr>
+            <tr><td>App ↔ transport infrastructure</td><td>QUIC ciphertext, node ids and addresses. No plaintext, no contact list, no account. The local name log contacts no name node in v0.3.</td></tr>
           </tbody>
         </table>
       </section>
@@ -262,13 +343,14 @@
         <h3>On your phone</h3>
         <p>InTouch stores: your display name and key pair; a transport secret and the last ticket for
           each contact; contacts you have paired with (name, public key, fingerprint, last address);
-          and your messages. Names, message text and your sealed private key live in app-private
-          storage, encrypted with AES-256-GCM under a key held by the Android Keystore. Public keys,
-          tickets and timestamps are stored as-is; they are not secret, but they are not shared except
-          to reach the peer.</p>
-        <p>There is no backup. Android’s backup and device-transfer rules are explicitly disabled for
-          this app, so the database does not leave the device through Google’s services. Uninstalling
-          the app deletes the Keystore key and therefore the readable data with it.</p>
+          your handle claim log; your unlock verifier; your recovery kit; and your messages. Names,
+          message text, the recovery phrase and the sealed private key live in app-private storage,
+          encrypted with AES-256-GCM under a key held by the Android Keystore. Public keys, public
+          handle claims, tickets and timestamps are stored as-is; they are not secret.</p>
+        <p>Android’s backup and device-transfer rules are explicitly disabled for this app, so the
+          database does not leave the device through Google’s services. The written recovery kit is the
+          only portable copy, and it is under your control. Uninstalling the app deletes the Keystore
+          key and therefore the readable data with it.</p>
 
         <h3>Permissions</h3>
         <ul>
@@ -326,20 +408,23 @@ INTOUCH_KEY_ALIAS=…    INTOUCH_KEY_PASSWORD=… \
           and a public transport.</p>
 
         <h3>Checking a download</h3>
-        <pre><code>sha256sum InTouch-0.2.0.apk
+        <pre><code>sha256sum InTouch-0.3.0.apk
 # compare with the value published on the download page and in SHA256SUMS
 
 # inspect the signing certificate
-keytool -printcert -jarfile InTouch-0.2.0.apk</code></pre>
+keytool -printcert -jarfile InTouch-0.3.0.apk</code></pre>
         <p>The signing certificate fingerprint is published on the download page. Updates must be signed
           with the same key; if it ever changes, treat that as a new app and verify the code before
           installing.</p>
+        <p>The recovery and naming tests run in <code>:core:test</code>; the app's host transport test
+          runs in <code>:app:testDebugUnitTest</code>.</p>
 
         <h3>What the merge gate checks</h3>
         <p>The repository includes <code>scripts/check-no-relay.sh</code>, run in CI. After v0.2 it no
           longer bans relays or UDP, because those are part of the documented transport. It fails the
           build if analytics, a push provider, an HTTP client SDK, a project-owned server directory, a
-          PWA, an unexpected permission or the old “no infrastructure at all” claim appears.</p>
+          PWA, an unexpected permission or the old “no infrastructure at all” claim appears. Signed
+          name records are allowed: they are local public claims, not a name-node service.</p>
       </section>
 
       <section id="faq">
@@ -365,7 +450,7 @@ keytool -printcert -jarfile InTouch-0.2.0.apk</code></pre>
           site, with checksums.</p>
 
         <h3>Why Android only?</h3>
-        <p>v0.2 is a native Android app. There is no PWA and no web build, by design — a browser tab is
+        <p>v0.3 is a native Android app. There is no PWA and no web build, by design — a browser tab is
           not the same trust boundary as an installed app, and “installable website” was explicitly not
           the goal. An iOS client would need its own transport integration; it is not in this release.</p>
 
@@ -375,16 +460,28 @@ keytool -printcert -jarfile InTouch-0.2.0.apk</code></pre>
           still block it; the app will report that it could not connect.</p>
 
         <h3>Group chats?</h3>
-        <p>No. v0.2 is one-to-one. Group key agreement is a different protocol, and half-building it
+        <p>No. v0.3 is one-to-one. Group key agreement is a different protocol, and half-building it
           would be worse than not shipping it.</p>
 
         <h3>What happens if I lose my phone?</h3>
-        <p>The identity and messages are gone. There is no backup, no recovery phrase and no server copy.
-          Contacts will see a new key from you and should verify it again.</p>
+        <p>If you wrote down the twelve-word recovery kit, it restores the same identity key on another
+          phone, so contacts see the same safety number. Contacts and message history are not in the kit
+          and start empty. Without the kit, the identity is gone; there is no server copy or reset link.</p>
+
+        <h3>What happens if I forget my unlock phrase?</h3>
+        <p>Use the written recovery kit from the lock screen. It restores the same identity and lets you
+          choose a new unlock phrase. Local contacts and messages are cleared on that phone. There is no
+          remote reset.</p>
+
+        <h3>Is <code>@name</code> globally unique?</h3>
+        <p>Not yet. The signed claim, lease, revocation and first-write-wins rules are implemented and
+          tested offline, but the project does not operate public name nodes. A handle is unique among
+          the records this device has seen, and it is cryptographically bound to one key. The app does
+          not call it globally unique.</p>
 
         <h3>Is it audited?</h3>
         <p>Not yet. The construction uses standard primitives, keeps the code small and documents its
-          limits, but “small and documented” is not the same as “audited”. Treat v0.2 accordingly.</p>
+          limits, but “small and documented” is not the same as “audited”. Treat v0.3 accordingly.</p>
       </section>
     </article>
   </div>
@@ -409,7 +506,7 @@ keytool -printcert -jarfile InTouch-0.2.0.apk</code></pre>
         </p>
       </div>
       <nav class="footer-links" aria-label="Footer">
-        <a href="/#download">Get InTouch v0.2.0</a>
+        <a href="/#download">Get InTouch v0.3.0</a>
         <a href="/manifesto">Manifesto &amp; assurance</a>
         <a href="#how">How it works</a>
         <a href="#threat">Threat model</a>

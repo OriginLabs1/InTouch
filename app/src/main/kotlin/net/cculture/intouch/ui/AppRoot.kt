@@ -36,7 +36,7 @@ fun AppRoot(controller: InTouchController, externalCode: String?, onExternalCode
     }
 
     val depth = when (controller.route) {
-        is Route.Chats, is Route.Onboarding, is Route.Loading -> 0
+        is Route.Chats, is Route.Onboarding, is Route.Loading, is Route.Lock -> 0
         else -> 1
     }
     BackHandler(enabled = depth > 0) { controller.back() }
@@ -48,6 +48,9 @@ fun AppRoot(controller: InTouchController, externalCode: String?, onExternalCode
             }
 
             Route.Onboarding -> OnboardingScreen(controller)
+            Route.Lock -> LockScreen(controller)
+            Route.Recovery -> RecoveryScreen(controller)
+            Route.Backup -> BackupScreen(controller)
             Route.Chats -> ChatsScreen(controller)
             is Route.Chat -> ChatScreen(controller, route.peerId)
             Route.Nearby -> NearbyScreen(controller)
