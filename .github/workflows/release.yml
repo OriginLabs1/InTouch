@@ -23,6 +23,8 @@ jobs:
           java-version: "21"
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Decode signing keystore
@@ -46,17 +48,20 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
           files: |
             dist/*.apk
             dist/SHA256SUMS
             dist/signature.txt
+            dist/cert-sha256.txt
           body: |
-            InTouch ${{ github.ref_name }} — native Android, direct peer-to-peer.
+            InTouch ${{ github.ref_name }} — a private line between two phones, anywhere.
 
-            - No account, no server, no relay, no analytics. Still true.
+            A native Android messenger. Peers connect directly when the network allows it and
+            fall back to an encrypted relay that forwards ciphertext it cannot read. No account,
+            no phone number, no mailbox, no push service, no analytics, no PWA.
+
             - Signed APK, SHA-256 checksums and signer certificate attached.
-            - Install over an older InTouch build to keep your identity.
+            - Read the manifesto and assurance: https://intouch.cculture.net/manifesto
 
             Verify the download before installing:
 

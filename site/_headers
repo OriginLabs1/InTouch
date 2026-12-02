@@ -26,5 +26,8 @@
 /docs
   Cache-Control: public, max-age=300
 
+/manifesto
+  Cache-Control: public, max-age=300
+
 /*.html
   Cache-Control: public, max-age=300

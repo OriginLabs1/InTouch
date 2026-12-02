@@ -17,6 +17,19 @@ Developed by **Sir Collins Tech-Agency** and released by **OriginLabs**.
 
 ---
 
+## The short version
+
+> A private line between two phones. We build the line. We do not stand on it.
+
+The [manifesto](docs/MANIFESTO.md) sets out the nine beliefs InTouch is measured against. The
+[assurance](docs/ASSURANCE.md) is the checkable boundary: what it promises, what it explicitly
+does not, and how to verify a release. Both are also published at
+**[intouch.cculture.net/manifesto](https://intouch.cculture.net/manifesto)**.
+
+Assurance is a boundary, not a slogan.
+
+---
+
 ## What v0.2 is
 
 A small, working, alpha-quality Android app for one-to-one conversations:
